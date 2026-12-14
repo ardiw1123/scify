@@ -1,23 +1,24 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Keep manifest-declared Scify components under AGP 9.1 R8 class repackaging
+-keep public class io.github.ardiw1123.scify.ScifyApplication { *; }
+-keep public class io.github.ardiw1123.scify.MainActivity { *; }
+-keep public class io.github.ardiw1123.scify.service.ScifyNotificationListener { *; }
+-keep public class io.github.ardiw1123.scify.service.ScifyForegroundService { *; }
+-keep public class io.github.ardiw1123.scify.service.ScifyTileService { *; }
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep kotlinx.serialization serializers and companion factories under R8 repackaging
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
-
--keepnames class com.google.android.play.core.review.ReviewInfo
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class io.github.ardiw1123.scify.**$$serializer { *; }
+-keepclassmembers class io.github.ardiw1123.scify.** {
+    *** Companion;
+}
+-keepclasseswithmembers class io.github.ardiw1123.scify.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}

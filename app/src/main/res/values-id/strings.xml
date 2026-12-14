@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scify</string>
+    <string name="notification_listener_label">Pemantau Pemutaran Scify</string>
+    <string name="tile_label">Proteksi Scify</string>
+    <string name="fgs_channel_name">Status Proteksi</string>
+    <string name="fgs_channel_description">Menampilkan Status Proteksi saat Scify memantau pemutaran Spotify.</string>
+    <string name="protection_state_active">Aktif</string>
+    <string name="protection_state_paused">Dijeda</string>
+    <string name="protection_state_stopped">Dihentikan</string>
+    <string name="action_pause">Jeda</string>
+    <string name="action_resume">Lanjutkan</string>
+    <string name="action_stop">Hentikan</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_activity">Aktivitas</string>
+    <string name="nav_settings">Pengaturan</string>
+</resources>
