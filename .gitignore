@@ -12,3 +12,9 @@
 /captures
 .externalNativeBuild
 .cxx
+/docs/
+/CONTEXT.md
+/DESIGN.md
+/GLOSSARY.md
+/PRD.md
+
