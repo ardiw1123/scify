@@ -1,4 +1,28 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+abstract class SyncLegacyIndonesianResTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val sourceStrings: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputResDir: DirectoryProperty
+
+    @TaskAction
+    fun sync() {
+        val targetFile = outputResDir.get().asFile.resolve("values-in/strings.xml")
+        targetFile.parentFile.mkdirs()
+        sourceStrings.get().asFile.copyTo(targetFile, overwrite = true)
+    }
+}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -39,6 +63,23 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    lint {
+        checkTestSources = false
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val taskName = "sync${variant.name.replaceFirstChar { it.uppercase() }}LegacyIndonesianRes"
+        val syncTask = tasks.register<SyncLegacyIndonesianResTask>(taskName) {
+            sourceStrings.set(layout.projectDirectory.file("src/main/res/values-id/strings.xml"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(
+            syncTask,
+            SyncLegacyIndonesianResTask::outputResDir,
+        )
     }
 }
 

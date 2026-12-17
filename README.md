@@ -1,53 +1,61 @@
+# Scify
 
-# <img alt="Logo" src="https://drive.google.com/u/1/uc?id=1Y5WXSdqaS4bruYLRibYg_N5GEQbkXYBf&export=download" align="center" height="60"></a>Mutify - mute annoying ads 
+Scify (`io.github.ardiw1123.scify`) is an offline Android utility that mutes media volume during Spotify ads and restores playback volume when music resumes. It builds on the open-source MIT foundation of [Mutify](https://github.com/teekamsuthar/Mutify) with a Kotlin codebase, Jetpack Compose UI, and local persistence.
 
-A powerful, light-weight & permission-free Spotify Ad silencing app built using Java for Android.
+## Requirements and compatibility
 
-### 💖Love this app? Buy me a [Coffee.](https://paypal.me/teekamsuthar) ☕ 
+Scify targets Android SDK 36 (`compileSdk 37`) and supports Android 8.0 (`minSdk 26`) and newer. It detects playback from the standard Spotify app (`com.spotify.music`) and does not support Spotify Lite.
 
+## How detection works
 
-[<img alt="Buy me a Coffee Button" width=200 src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png">](https://www.buymeacoffee.com/teekamsuthar)
-&nbsp; [![paypal](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://paypal.me/teekamsuthar)
-</br>
+1. `ScifyNotificationListener` attaches to Android's `NotificationListenerService` and `MediaSessionManager` to observe active Spotify media metadata and playback state.
+2. When enabled, `SpotifyBroadcastReceiver` acts as an optional fallback for Spotify Device Broadcast Status updates while preserving duration metadata.
+3. `AdDetectorStateMachine` classifies ad segments, applies a configurable unmute debounce (`200` to `1500 ms`), and resets `manualOverrideActive` when a distinct new ad segment starts.
+4. `AndroidAudioVolumeController` verifies `PLAYBACK_TYPE_LOCAL` before adjusting stream volume so remote cast sessions stay untouched.
 
-<img alt="Mutify Banner" src="https://drive.google.com/uc?id=1lCmutBK5hDG9YG9H-qDdwJYE3wBG_Epr&export=download" align="center" height="360"></a>
+## Features
 
-Whenever Mutify detects an ad is playing on Spotify, it helps you turn down the volume of the ads automatically, so that you can sit back and enjoy listening to your favorite music without worrying about those annoyingly loud ads.
+- Automatic ad muting and volume restoration across speaker and wired output.
+- Bluetooth compatibility mode that saves and restores numeric media stream volume.
+- Emergency mute toggle available inside the app and from the `ScifyTileService` Quick Settings tile, including locked-screen unlock prompts via `unlockAndRun`.
+- Custom ad patterns in safe mode requiring a blank or `"Spotify"` artist field.
+- Local 7-day mute statistics and a 50-entry diagnostic activity log with clipboard export.
+- Light, Dark, and System theme options alongside runtime English and Indonesian language switching, with build-time `values-in` generation via `SyncLegacyIndonesianResTask` for Android 12 and older devices.
+- Background execution via `ScifyForegroundService` with an optional helper to open system battery optimization settings.
 
-## 📑Instructions </br>
+## Privacy and permissions
 
-- **You MUST enable 'Device Broadcast Status' in Spotify settings for Mutify to work.**
-- Please add Mutify to battery saving exceptions list to make sure it works uninterruptedly in the background (optional) 
+Scify runs locally on your device. Its manifest declares no `INTERNET` permission and no `RECEIVE_BOOT_COMPLETED` permission, and all settings, statistics, and logs remain in local DataStore storage.
 
-## ✅Features </br>
+The app uses these permissions:
 
-- Simple and Clean User interface
-- Option to enable Dark-Only mode
-- Manual mute/unmute buttons
-- Controls media without leaving the app
+| Permission | Purpose |
+| --- | --- |
+| `BIND_NOTIFICATION_LISTENER_SERVICE` | Read Spotify playback state and metadata |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keep `ScifyForegroundService` active while listening |
+| `POST_NOTIFICATIONS` | Show the foreground service notification on Android 13+ |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Let users exempt the app from aggressive background limits |
 
-### ℹ Disclaimer
+## Build and test
 
-Mutify does NOT block ads, it just mutes the device's music volume whenever an ad is detected playing. So it does not interfere with your Spotify app or asks for any unnecessary permissions to work.
+Debug and instrumentation builds include `SimulatedSpotify` test fixtures under `app/src/debug` and `app/src/androidTest` for automated E2E testing. Release builds omit those fixtures and enable code shrinking and resource shrinking.
 
-- **_Spotify Lite is NOT supported!_**
+Run verification tasks from the repository root with Gradle:
 
-If you love Mutify, feel free to fork the repo and contribute on [github](https://github.com/teekamsuthar/Mutify). (or [sponsor](https://paypal.me/teekamsuthar) this project if you feel like being generous ;)
+```powershell
+.\gradlew.bat testDebugUnitTest --console=plain
+.\gradlew.bat lintDebug --console=plain
+.\gradlew.bat assembleDebug --console=plain
+.\gradlew.bat assembleRelease --console=plain
+.\gradlew.bat connectedDebugAndroidTest --console=plain
+```
 
-### ⬇ Download it on [Play Store](https://play.google.com/store/apps/details?id=live.teekamsuthar.mutify)
+## License
 
-<!-- [![Get it on Google Play](https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png)](https://play.google.com/store/apps/details?id=live.teekamsuthar.mutify) -->
+Scify is distributed under the MIT License; see [LICENSE](LICENSE) for the full text.
 
-<a href="https://play.google.com/store/apps/details?id=live.teekamsuthar.mutify"> <img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" align="center" height="120"></a>
-<br>
-
-If there is an issue or feature request, please email me at teekam.suthar1@gmail.com or create an issue on [github](https://github.com/teekamsuthar/Mutify/issues).
-
-_Please don't forget to leave your valuable reviews and suggestions. It helps me to improve this app further._
-
-### 📜LICENSE
-
-```MIT License
+```text
+MIT License
 
 Copyright (c) 2020 Teekam Suthar
 
@@ -68,3 +76,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```

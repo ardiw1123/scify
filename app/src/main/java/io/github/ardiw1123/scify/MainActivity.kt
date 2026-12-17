@@ -4,14 +4,15 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.material3.Text
+import io.github.ardiw1123.scify.ui.ScifyApp
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val container = (applicationContext as ScifyApplication).container
         setContent {
-            Text(text = getString(R.string.app_name))
+            ScifyApp(container = container)
         }
     }
 }

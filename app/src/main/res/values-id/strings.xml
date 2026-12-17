@@ -5,13 +5,187 @@
     <string name="tile_label">Proteksi Scify</string>
     <string name="fgs_channel_name">Status Proteksi</string>
     <string name="fgs_channel_description">Menampilkan Status Proteksi saat Scify memantau pemutaran Spotify.</string>
+
     <string name="protection_state_active">Aktif</string>
     <string name="protection_state_paused">Dijeda</string>
     <string name="protection_state_stopped">Dihentikan</string>
+
+    <string name="classification_idle">Diam</string>
+    <string name="classification_track_playing">Lagu Diputar</string>
+    <string name="classification_ad_playing">Iklan Diputar</string>
+    <string name="classification_unmute_pending">Menunggu Pemulihan</string>
+    <string name="status_missing_permission">Izin Kurang</string>
+
+    <string name="action_activate">Aktifkan</string>
     <string name="action_pause">Jeda</string>
     <string name="action_resume">Lanjutkan</string>
     <string name="action_stop">Hentikan</string>
+    <string name="action_retry">Coba Lagi</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_edit">Ubah</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_close">Tutup</string>
+
     <string name="nav_home">Beranda</string>
     <string name="nav_activity">Aktivitas</string>
     <string name="nav_settings">Pengaturan</string>
+
+    <!-- Foreground Service & Quick Settings Tile -->
+    <string name="fgs_title_monitoring">Memantau Spotify</string>
+    <string name="fgs_body_monitoring">Mendeteksi Sinyal Pemutaran dan siap membisukan Segmen Iklan.</string>
+    <string name="fgs_title_ad_muted">Iklan dibisukan</string>
+    <string name="fgs_body_ad_muted">Pembisuan Terkelola aktif selama Segmen Iklan ini.</string>
+    <string name="fgs_title_unmute_pending">Menunggu Jeda Pemulihan Suara</string>
+    <string name="fgs_body_unmute_pending">Menahan bisu sejenak agar suara tidak bocor di tengah Jeda Iklan.</string>
+    <string name="fgs_title_paused">Proteksi dijeda</string>
+    <string name="fgs_body_paused">Ketuk Lanjutkan untuk mengaktifkan kembali pembisuan Segmen Iklan otomatis.</string>
+    <string name="fgs_title_stopped">Proteksi dihentikan</string>
+    <string name="fgs_body_stopped">Scify tidak sedang memantau pemutaran Spotify.</string>
+    <string name="fgs_title_permission_revoked">Akses Notifikasi dicabut</string>
+    <string name="fgs_body_permission_revoked">Buka Scify untuk memulihkan Akses Notifikasi dan melanjutkan proteksi.</string>
+
+    <string name="tile_subtitle_active">Aktif</string>
+    <string name="tile_subtitle_paused">Dijeda</string>
+    <string name="tile_subtitle_stopped">Dihentikan</string>
+    <string name="tile_subtitle_permission_needed">Perlu izin</string>
+
+    <!-- Common States -->
+    <string name="state_loading">Memuat status Scify...</string>
+    <string name="state_error_generic">Gagal memuat data lokal. Periksa penyimpanan perangkat atau coba lagi.</string>
+
+    <!-- Onboarding / Permission Gate -->
+    <string name="onboarding_title">Gerbang Izin</string>
+    <string name="onboarding_subtitle">Berikan izin wajib agar Scify dapat membaca Sinyal Pemutaran Spotify dan menjaga proteksi tetap terlihat di latar belakang.</string>
+    <string name="onboarding_offline_note">100% lokal di perangkat Anda. Tanpa izin internet, tanpa akun, dan tanpa membaca isi pesan notifikasi lain.</string>
+    <string name="onboarding_badge_required">Wajib</string>
+    <string name="onboarding_badge_recommended">Disarankan</string>
+    <string name="onboarding_badge_optional">Opsional</string>
+    <string name="onboarding_status_granted">Diizinkan</string>
+    <string name="onboarding_status_missing">Belum diizinkan</string>
+    <string name="onboarding_status_not_required">Tidak wajib di versi Android ini</string>
+
+    <string name="perm_notification_access_title">Akses Notifikasi</string>
+    <string name="perm_notification_access_desc">Mengizinkan Scify membaca metadata MediaSession aktif khusus milik Spotify.</string>
+    <string name="perm_notification_access_btn">Buka Akses Notifikasi</string>
+
+    <string name="perm_post_notifications_title">Notifikasi</string>
+    <string name="perm_post_notifications_desc">Wajib di Android 13 ke atas untuk menampilkan notifikasi Status Proteksi yang persisten.</string>
+    <string name="perm_post_notifications_btn">Izinkan Notifikasi</string>
+
+    <string name="perm_battery_title">Baterai Tanpa Batas</string>
+    <string name="perm_battery_desc">Mencegah Doze Mode Android menghentikan deteksi saat layar ponsel mati.</string>
+    <string name="perm_battery_btn">Buka Pengaturan Baterai</string>
+
+    <string name="perm_spotify_broadcast_title">Device Broadcast Status Spotify</string>
+    <string name="perm_spotify_broadcast_desc">Jalur cadangan opsional di pengaturan Spotify bila metadata MediaSession terlambat.</string>
+    <string name="perm_spotify_broadcast_btn">Buka Spotify</string>
+
+    <string name="onboarding_continue_btn">Masuk ke Beranda</string>
+    <string name="onboarding_locked_hint">Izinkan Akses Notifikasi dan Notifikasi untuk membuka dasbor utama.</string>
+
+    <!-- Home Screen -->
+    <string name="home_title">Proteksi</string>
+    <string name="home_state_active_desc">Scify memantau Sinyal Pemutaran Spotify dan membisukan Segmen Iklan secara otomatis.</string>
+    <string name="home_state_paused_desc">Proteksi Dijeda. Pembisuan otomatis dihentikan sementara hingga Anda mengetuk Lanjutkan.</string>
+    <string name="home_state_stopped_desc">Proteksi Dihentikan. Ketuk Aktifkan untuk mulai memantau pemutaran Spotify.</string>
+    <string name="home_session_counter_label">Segmen Iklan dibisukan pada sesi ini</string>
+    <string name="home_session_counter_idle">Belum ada Segmen Iklan yang dibisukan pada sesi ini.</string>
+    <string name="home_emergency_mute_btn">Bisukan Media Sekarang</string>
+    <string name="home_emergency_restore_btn">Pulihkan Volume Media</string>
+    <string name="home_managed_mute_note">Pembisuan Terkelola sedang aktif untuk Segmen Iklan saat ini.</string>
+    <string name="home_manual_override_note">Pembatalan Manual aktif. Suara tetap terbuka hingga Segmen Iklan ini selesai.</string>
+
+    <string name="home_playback_card_title">Sinyal Pemutaran Saat Ini</string>
+    <string name="home_playback_empty_active">Belum ada pemutaran Spotify aktif. Putar lagu di Spotify untuk melihat metadata langsung.</string>
+    <string name="home_playback_empty_stopped">Proteksi Dihentikan. Aktifkan proteksi untuk membaca Sinyal Pemutaran Spotify.</string>
+    <string name="home_playback_unknown_title">Tanpa judul</string>
+    <string name="home_playback_unknown_artist">Artis tidak diketahui</string>
+    <string name="home_playback_prev_cd">Lagu sebelumnya</string>
+    <string name="home_playback_play_pause_cd">Putar atau jeda Spotify</string>
+    <string name="home_playback_next_cd">Lagu berikutnya</string>
+    <string name="home_open_spotify_btn">Buka Spotify</string>
+    <string name="home_spotify_not_installed">Spotify belum terpasang di perangkat ini.</string>
+    <string name="home_permission_revoked_banner">Akses Notifikasi dicabut. Berikan izin kembali untuk melanjutkan pemantauan.</string>
+    <string name="home_open_permissions_btn">Buka Gerbang Izin</string>
+
+    <!-- Activity Screen -->
+    <string name="activity_title">Aktivitas</string>
+    <string name="activity_stats_title">Statistik Pembisuan</string>
+    <string name="activity_stat_session">Sesi Ini</string>
+    <string name="activity_stat_seven_days">7 Hari Terakhir</string>
+    <string name="activity_stat_all_time">Sepanjang Waktu</string>
+    <string name="activity_stat_minutes">Perkiraan Menit Dibisukan</string>
+    <string name="activity_stats_empty">Belum ada Segmen Iklan yang tercatat. Statistik diperbarui secara lokal saat Scify membisukan iklan.</string>
+    <string name="activity_reset_stats_btn">Reset Statistik</string>
+    <string name="activity_reset_dialog_title">Reset Statistik Pembisuan?</string>
+    <string name="activity_reset_dialog_body">Tindakan ini menghapus hitungan Segmen Iklan sesi ini, 7 hari terakhir, dan sepanjang waktu di perangkat ini.</string>
+    <string name="activity_reset_confirm_btn">Reset</string>
+
+    <string name="activity_chart_title">Segmen Iklan dibisukan per hari, 7 hari terakhir</string>
+    <string name="activity_chart_empty">Belum ada Segmen Iklan dibisukan dalam 7 hari terakhir. Aktifkan proteksi dan putar Spotify untuk mencatat statistik lokal.</string>
+
+    <string name="activity_logs_title">Entri Diagnostik</string>
+    <string name="activity_logs_subtitle">50 transisi Sinyal Pemutaran terbaru yang disimpan secara lokal di perangkat.</string>
+    <string name="activity_copy_logs_btn">Salin Log</string>
+    <string name="activity_clear_logs_btn">Hapus Log</string>
+    <string name="activity_logs_copied">Entri Diagnostik disalin ke papan klip.</string>
+    <string name="activity_empty_logs">Belum ada Entri Diagnostik. Aktifkan proteksi dan putar Spotify untuk merekam transisi Sinyal Pemutaran di sini.</string>
+    <string name="activity_log_duration_format">%1$d dtk</string>
+    <string name="activity_log_duration_unknown">Tanpa durasi</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_detection_section">Deteksi dan Audio</string>
+    <string name="settings_debounce_title">Jeda Pemulihan Suara</string>
+    <string name="settings_debounce_desc">Tenggang waktu setelah Segmen Iklan selesai sebelum volume dipulihkan, agar jeda singkat di dalam Jeda Iklan tidak membocorkan suara.</string>
+    <string name="settings_debounce_value_format">%1$d ms</string>
+    <string name="settings_debounce_range">200 ms sampai 1500 ms</string>
+
+    <string name="settings_bt_compat_title">Mode Kompatibilitas Bluetooth</string>
+    <string name="settings_bt_compat_desc">Menyimpan level volume media, menurunkannya ke nol saat Segmen Iklan, lalu memulihkan level tersebut untuk perangkat Bluetooth yang mengabaikan mute standar.</string>
+
+    <string name="settings_autolaunch_title">Buka Spotify Otomatis saat Aktif</string>
+    <string name="settings_autolaunch_desc">Membuka aplikasi Spotify secara otomatis ketika Anda mengubah Status Proteksi ke Aktif.</string>
+
+    <string name="settings_patterns_title">Pola Iklan Kustom</string>
+    <string name="settings_patterns_desc">Diterapkan tanpa membedakan huruf besar/kecil pada judul hanya saat kolom artis kosong atau bertuliskan Spotify.</string>
+    <string name="settings_add_pattern_btn">Tambah Pola</string>
+    <string name="settings_patterns_empty">Belum ada Pola Iklan Kustom. Tambahkan kata kunci bila ada Segmen Iklan Spotify yang lolos dari deteksi bawaan.</string>
+    <string name="settings_pattern_mode_exact">Persis</string>
+    <string name="settings_pattern_mode_contains">Mengandung</string>
+    <string name="settings_pattern_toggle_cd">Aktifkan atau nonaktifkan pola</string>
+    <string name="settings_pattern_delete_cd">Hapus pola</string>
+
+    <string name="pattern_dialog_add_title">Tambah Pola Iklan Kustom</string>
+    <string name="pattern_dialog_edit_title">Ubah Pola Iklan Kustom</string>
+    <string name="pattern_keyword_label">Kata Kunci</string>
+    <string name="pattern_keyword_placeholder">Kata kunci judul iklan</string>
+    <string name="pattern_mode_label">Mode Pencocokan</string>
+    <string name="pattern_mode_exact_desc">Cocok hanya jika seluruh judul yang dirapikan sama persis dengan kata kunci.</string>
+    <string name="pattern_mode_contains_desc">Cocok jika judul yang dirapikan mengandung kata kunci.</string>
+    <string name="pattern_safe_guard_note">Demi keamanan, Pola Iklan Kustom hanya berlaku jika artis kosong atau Spotify.</string>
+    <string name="pattern_error_blank">Masukkan kata kunci sebelum menyimpan.</string>
+    <string name="pattern_error_duplicate">Pola dengan kata kunci dan mode ini sudah ada.</string>
+
+    <string name="settings_permissions_section">Izin dan Latar Belakang</string>
+    <string name="settings_oem_battery_btn">Buka Pengaturan Baterai OEM</string>
+    <string name="settings_oem_battery_desc">Membuka pengaturan baterai atau autostart bawaan merek ponsel agar pemantauan tetap berjalan saat layar mati.</string>
+    <string name="settings_review_permissions_btn">Tinjau Gerbang Izin</string>
+
+    <string name="settings_appearance_section">Tema dan Bahasa</string>
+    <string name="settings_theme_label">Tema</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_system">Sistem</string>
+
+    <string name="settings_language_label">Bahasa</string>
+    <string name="settings_language_system">Sistem</string>
+    <string name="settings_language_id">Bahasa Indonesia</string>
+    <string name="settings_language_en">English</string>
+
+    <string name="settings_about_section">Tentang Scify</string>
+    <string name="settings_version_format">Versi %1$s</string>
+    <string name="settings_about_privacy">Berjalan 100% lokal di perangkat tanpa izin internet, tanpa server, dan tanpa telemetri.</string>
+    <string name="settings_about_attribution">Lisensi MIT. Dibangun ulang dengan Kotlin dan Compose dari Mutify karya Teekam Suthar.</string>
 </resources>

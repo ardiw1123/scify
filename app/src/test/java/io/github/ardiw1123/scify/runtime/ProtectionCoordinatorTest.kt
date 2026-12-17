@@ -1,0 +1,508 @@
+package io.github.ardiw1123.scify.runtime
+
+import android.content.Intent
+import androidx.datastore.core.DataStore
+import io.github.ardiw1123.scify.data.ActivityRepository
+import io.github.ardiw1123.scify.data.PersistedActivityData
+import io.github.ardiw1123.scify.data.ScifySettings
+import io.github.ardiw1123.scify.data.SettingsRepository
+import io.github.ardiw1123.scify.domain.clock.Clock
+import io.github.ardiw1123.scify.domain.detector.AdDetectorStateMachine
+import io.github.ardiw1123.scify.domain.model.DiagnosticAction
+import io.github.ardiw1123.scify.domain.model.PlaybackClassification
+import io.github.ardiw1123.scify.domain.model.PlaybackSignal
+import io.github.ardiw1123.scify.domain.model.ProtectionState
+import io.github.ardiw1123.scify.domain.model.SignalSource
+import io.github.ardiw1123.scify.platform.audio.AndroidAudioVolumeController
+import io.github.ardiw1123.scify.platform.audio.VolumeController
+import io.github.ardiw1123.scify.platform.permission.PermissionChecker
+import io.github.ardiw1123.scify.platform.permission.PermissionStatus
+import io.github.ardiw1123.scify.platform.spotify.SpotifyBridge
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProtectionCoordinatorTest {
+
+    private class FakeClock(var nowMs: Long = 100_000L) : Clock {
+        override fun nowEpochMs(): Long = nowMs
+    }
+
+    private class InMemoryDataStore<T>(initialValue: T) : DataStore<T> {
+        private val state = MutableStateFlow(initialValue)
+        private val mutex = Mutex()
+
+        override val data: Flow<T> = state
+
+        override suspend fun updateData(transform: suspend (t: T) -> T): T = mutex.withLock {
+            val next = transform(state.value)
+            state.value = next
+            next
+        }
+    }
+
+    private class FakeVolumeController : VolumeController {
+        var muted: Boolean = false
+        var muteCalls: Int = 0
+        var restoreCalls: Int = 0
+        var lastMuteCompatFlag: Boolean? = null
+        var lastRestoreCompatFlag: Boolean? = null
+        var emergencyMuteCalls: Int = 0
+
+        private val overrideFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+        override fun mute(useBluetoothCompat: Boolean) {
+            muteCalls++
+            lastMuteCompatFlag = useBluetoothCompat
+            muted = true
+        }
+
+        override fun restore(useBluetoothCompat: Boolean) {
+            restoreCalls++
+            lastRestoreCompatFlag = useBluetoothCompat
+            muted = false
+        }
+
+        override fun isCurrentlyMuted(useBluetoothCompat: Boolean): Boolean = muted
+
+        override fun observeManualOverride(): Flow<Unit> = overrideFlow
+
+        override fun setEmergencyMute(muted: Boolean, useBluetoothCompat: Boolean) {
+            emergencyMuteCalls++
+            this.muted = muted
+        }
+
+        fun emitManualOverride() {
+            muted = false
+            overrideFlow.tryEmit(Unit)
+        }
+    }
+
+    private class FakeSpotifyBridge : SpotifyBridge {
+        var installed: Boolean = true
+        var openSpotifyCalls: Int = 0
+
+        override fun isSpotifyInstalled(): Boolean = installed
+
+        override fun openSpotify(): Boolean {
+            openSpotifyCalls++
+            return installed
+        }
+
+        override fun skipToPrevious() = Unit
+
+        override fun togglePlayPause() = Unit
+
+        override fun skipToNext() = Unit
+    }
+
+    private class FakePermissionChecker(
+        var notificationAccessGranted: Boolean = true,
+        var postNotificationsGranted: Boolean = true,
+        var batteryOptimizationIgnored: Boolean = true,
+    ) : PermissionChecker {
+        override fun checkStatus(): PermissionStatus = PermissionStatus(
+            notificationAccessGranted = notificationAccessGranted,
+            postNotificationsGranted = postNotificationsGranted,
+            batteryOptimizationIgnored = batteryOptimizationIgnored,
+        )
+
+        override fun createNotificationAccessIntent(): Intent =
+            error("Not used in JVM unit tests")
+
+        override fun createAppNotificationSettingsIntent(): Intent =
+            error("Not used in JVM unit tests")
+
+        override fun createBatteryOptimizationIntent(): Intent =
+            error("Not used in JVM unit tests")
+    }
+
+    private class TestHarness(scope: TestScope) {
+        val clock = FakeClock(nowMs = 1_700_000_000_000L)
+        val settingsRepository = SettingsRepository(InMemoryDataStore(ScifySettings()))
+        val activityRepository = ActivityRepository(
+            dataStore = InMemoryDataStore(PersistedActivityData()),
+            clock = clock,
+            zoneId = ZoneOffset.UTC,
+        )
+        val volumeController = FakeVolumeController()
+        val spotifyBridge = FakeSpotifyBridge()
+        val permissionChecker = FakePermissionChecker()
+        val sideEffectStates = mutableListOf<ProtectionState>()
+
+        private var diagSeq = 0
+        val coordinator = ProtectionCoordinator(
+            scope = scope.backgroundScope,
+            clock = clock,
+            settingsRepository = settingsRepository,
+            activityRepository = activityRepository,
+            volumeController = volumeController,
+            spotifyBridge = spotifyBridge,
+            permissionChecker = permissionChecker,
+            onProtectionStateSideEffect = { state, _ -> sideEffectStates += state },
+            stateMachine = AdDetectorStateMachine(idGenerator = { "diag-${++diagSeq}" }),
+        )
+    }
+
+    private fun adSignal(
+        timestampMs: Long,
+        source: SignalSource,
+        title: String = "Advertisement",
+        mediaId: String? = "spotify:ad:ad1",
+        durationMs: Long = 30_000L,
+    ) = PlaybackSignal(
+        packageName = PlaybackSignal.SPOTIFY_PACKAGE,
+        title = title,
+        artist = "",
+        album = "",
+        mediaId = mediaId,
+        durationMs = durationMs,
+        isPlaying = true,
+        timestampMs = timestampMs,
+        source = source,
+    )
+
+    private fun trackSignal(
+        timestampMs: Long,
+        source: SignalSource = SignalSource.MediaSession,
+        title: String = "Midnight City",
+        artist: String = "M83",
+    ) = PlaybackSignal(
+        packageName = PlaybackSignal.SPOTIFY_PACKAGE,
+        title = title,
+        artist = artist,
+        album = "Hurry Up, We're Dreaming",
+        mediaId = "spotify:track:1",
+        durationMs = 243_000L,
+        isPlaying = true,
+        timestampMs = timestampMs,
+        source = source,
+    )
+
+    @Test
+    fun parseBroadcastDurationMsSafelyHandlesIntLongStringAndNull() {
+        assertEquals(30_000L, ProtectionCoordinator.parseBroadcastDurationMs(30_000))
+        assertEquals(45_000L, ProtectionCoordinator.parseBroadcastDurationMs(45_000L))
+        assertEquals(15_000L, ProtectionCoordinator.parseBroadcastDurationMs(15_000.7))
+        assertEquals(22_500L, ProtectionCoordinator.parseBroadcastDurationMs("22500"))
+        assertEquals(1_200L, ProtectionCoordinator.parseBroadcastDurationMs(" 1200 "))
+        assertEquals(0L, ProtectionCoordinator.parseBroadcastDurationMs("not-a-number"))
+        assertEquals(0L, ProtectionCoordinator.parseBroadcastDurationMs(-500))
+        assertEquals(0L, ProtectionCoordinator.parseBroadcastDurationMs(-500L))
+        assertEquals(0L, ProtectionCoordinator.parseBroadcastDurationMs(null))
+    }
+
+    @Test
+    fun broadcastFallbackWithinPriorityWindowDoesNotDoubleCountOrOverwriteMediaSession() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.MediaSession, title = "Advertisement"),
+        )
+        runCurrent()
+
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertEquals(1, harness.volumeController.muteCalls)
+
+        // Fallback arriving within 1500 ms must be ignored even if payload differs.
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = 11_500L, source = SignalSource.BroadcastFallback, title = "Stale Fallback Track"),
+        )
+        runCurrent()
+
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertEquals("Advertisement", harness.coordinator.uiState.value.currentTitle)
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertEquals(0, harness.volumeController.restoreCalls)
+
+        val statsBeforeGap = harness.activityRepository.statistics.first()
+        assertEquals(1, statsBeforeGap.sessionMutedSegments)
+
+        // Fallback arriving strictly after the 1500 ms priority window is accepted.
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = 11_501L, source = SignalSource.BroadcastFallback, title = "Fresh Fallback Track"),
+        )
+        runCurrent()
+
+        assertEquals(PlaybackClassification.UnmutePending, harness.coordinator.uiState.value.classification)
+        assertEquals("Fresh Fallback Track", harness.coordinator.uiState.value.currentTitle)
+    }
+
+    @Test
+    fun broadcastFallbackWorksWhenNoRecentMediaSessionSignalExists() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 5_000L, source = SignalSource.BroadcastFallback),
+        )
+        runCurrent()
+
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertTrue(harness.coordinator.uiState.value.managedMuteActive)
+        assertEquals(1, harness.volumeController.muteCalls)
+    }
+
+    @Test
+    fun selfActionGuardVsRealManualOverride() = runTest(StandardTestDispatcher()) {
+        // Pure helper checks for the 350 ms self-action guard window.
+        assertFalse(
+            AndroidAudioVolumeController.shouldTriggerManualOverride(
+                nowMs = 1_350L,
+                lastSelfActionMs = 1_000L,
+                newVolume = 8,
+                previousVolume = 5,
+            ),
+        )
+        assertTrue(
+            AndroidAudioVolumeController.shouldTriggerManualOverride(
+                nowMs = 1_351L,
+                lastSelfActionMs = 1_000L,
+                newVolume = 8,
+                previousVolume = 5,
+            ),
+        )
+        assertFalse(
+            AndroidAudioVolumeController.shouldTriggerManualOverride(
+                nowMs = 2_000L,
+                lastSelfActionMs = 1_000L,
+                newVolume = 5,
+                previousVolume = 5,
+                wasMuted = false,
+                isNowMuted = false,
+            ),
+        )
+        assertTrue(
+            AndroidAudioVolumeController.shouldTriggerManualOverride(
+                nowMs = 2_000L,
+                lastSelfActionMs = 1_000L,
+                newVolume = 5,
+                previousVolume = 5,
+                wasMuted = true,
+                isNowMuted = false,
+            ),
+        )
+
+        // End-to-end ManualOverride behavior in ProtectionCoordinator.
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.MediaSession),
+        )
+        runCurrent()
+        assertTrue(harness.coordinator.uiState.value.managedMuteActive)
+        assertEquals(1, harness.volumeController.muteCalls)
+
+        // User raises volume during AdSegment.
+        harness.volumeController.emitManualOverride()
+        runCurrent()
+
+        assertTrue(harness.coordinator.uiState.value.manualOverrideActive)
+        assertFalse(harness.coordinator.uiState.value.managedMuteActive)
+
+        // Repeated signal for the same AdSegment must NOT re-mute.
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 12_000L, source = SignalSource.MediaSession),
+        )
+        runCurrent()
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertTrue(harness.coordinator.uiState.value.manualOverrideActive)
+
+        // Track resumes and debounce expires: ManualOverride resets.
+        harness.coordinator.onPlaybackSignal(trackSignal(timestampMs = 15_000L))
+        advanceTimeBy(400L)
+        runCurrent()
+        assertEquals(PlaybackClassification.TrackPlaying, harness.coordinator.uiState.value.classification)
+        assertFalse(harness.coordinator.uiState.value.manualOverrideActive)
+    }
+
+    @Test
+    fun permissionRevokedStopsProtectionRestoresAudioAndSetsErrorFlag() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.MediaSession),
+        )
+        runCurrent()
+        assertTrue(harness.volumeController.muted)
+        assertTrue(harness.coordinator.uiState.value.managedMuteActive)
+
+        harness.coordinator.onPermissionRevoked()
+        runCurrent()
+
+        val state = harness.coordinator.uiState.value
+        assertEquals(ProtectionState.Stopped, state.protectionState)
+        assertEquals(PlaybackClassification.Idle, state.classification)
+        assertFalse(state.managedMuteActive)
+        assertTrue(state.permissionRevokedError)
+        assertFalse(harness.volumeController.muted)
+        assertEquals(1, harness.volumeController.restoreCalls)
+
+        val diagnostics = harness.activityRepository.diagnostics.first()
+        assertEquals(DiagnosticAction.PermissionRevoked, diagnostics.first().action)
+
+        harness.coordinator.clearPermissionRevokedError()
+        assertFalse(harness.coordinator.uiState.value.permissionRevokedError)
+
+        // Attempting activate() while required permission is missing remains Stopped with error.
+        harness.permissionChecker.notificationAccessGranted = false
+        harness.coordinator.activate()
+        runCurrent()
+        assertEquals(ProtectionState.Stopped, harness.coordinator.uiState.value.protectionState)
+        assertTrue(harness.coordinator.uiState.value.permissionRevokedError)
+        assertEquals(0, harness.spotifyBridge.openSpotifyCalls)
+    }
+
+    @Test
+    fun autoLaunchSpotifyOnActivateRespectsSetting() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        // Default is false.
+        harness.coordinator.activate()
+        runCurrent()
+        assertEquals(ProtectionState.Active, harness.coordinator.uiState.value.protectionState)
+        assertEquals(0, harness.spotifyBridge.openSpotifyCalls)
+
+        harness.coordinator.stop()
+        harness.settingsRepository.setAutoLaunchSpotifyOnActivate(true)
+        runCurrent()
+
+        harness.coordinator.activate()
+        runCurrent()
+        assertEquals(ProtectionState.Active, harness.coordinator.uiState.value.protectionState)
+        assertEquals(1, harness.spotifyBridge.openSpotifyCalls)
+    }
+
+    @Test
+    fun debounceOrchestrationRestoresAfterConfiguredDelayAndCancelsOnReAd() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        harness.settingsRepository.setUnmuteDebounceMs(500)
+        harness.settingsRepository.setBluetoothCompatMode(true)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.MediaSession, mediaId = "spotify:ad:1"),
+        )
+        runCurrent()
+
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertEquals(true, harness.volumeController.lastMuteCompatFlag)
+        assertEquals(0, harness.volumeController.restoreCalls)
+
+        // Track begins: enters UnmutePending for 500 ms.
+        harness.coordinator.onPlaybackSignal(trackSignal(timestampMs = 20_000L))
+        runCurrent()
+        assertEquals(PlaybackClassification.UnmutePending, harness.coordinator.uiState.value.classification)
+
+        advanceTimeBy(499L)
+        runCurrent()
+        assertEquals(PlaybackClassification.UnmutePending, harness.coordinator.uiState.value.classification)
+        assertEquals(0, harness.volumeController.restoreCalls)
+
+        // Second ad arrives before 500 ms completes: debounce cancelled, stays muted.
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 20_499L, source = SignalSource.MediaSession, mediaId = "spotify:ad:2"),
+        )
+        advanceTimeBy(600L)
+        runCurrent()
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertEquals(0, harness.volumeController.restoreCalls)
+
+        // Track resumes again and full 500 ms elapses: volume restored with BT compat flag.
+        harness.coordinator.onPlaybackSignal(trackSignal(timestampMs = 30_000L))
+        runCurrent()
+        advanceTimeBy(500L)
+        runCurrent()
+
+        assertEquals(PlaybackClassification.TrackPlaying, harness.coordinator.uiState.value.classification)
+        assertFalse(harness.coordinator.uiState.value.managedMuteActive)
+        assertEquals(1, harness.volumeController.restoreCalls)
+        assertEquals(true, harness.volumeController.lastRestoreCompatFlag)
+    }
+
+    @Test
+    fun emergencyMuteAndPreExistingMuteRespectUserVolume() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        // Pre-existing user mute must not be hijacked as ManagedMute or auto-unmuted.
+        harness.volumeController.muted = true
+        harness.coordinator.activate()
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.MediaSession),
+        )
+        runCurrent()
+
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertFalse(harness.coordinator.uiState.value.managedMuteActive)
+        assertEquals(0, harness.volumeController.muteCalls)
+
+        harness.coordinator.onPlaybackSignal(trackSignal(timestampMs = 20_000L))
+        advanceTimeBy(400L)
+        runCurrent()
+        assertEquals(0, harness.volumeController.restoreCalls)
+        assertTrue(harness.volumeController.muted)
+
+        // Emergency mute toggles explicitly.
+        harness.volumeController.muted = false
+        harness.coordinator.toggleEmergencyMute()
+        assertTrue(harness.coordinator.uiState.value.emergencyMuted)
+        assertTrue(harness.volumeController.muted)
+
+        harness.coordinator.toggleEmergencyMute()
+        assertFalse(harness.coordinator.uiState.value.emergencyMuted)
+        assertFalse(harness.volumeController.muted)
+    }
+
+    @Test
+    fun permissionRevokedRestoresAudioCancelsDebounceAndTracksDurationInUiState() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.settingsRepository.setUnmuteDebounceMs(700)
+        runCurrent()
+        assertEquals(700, harness.coordinator.currentDetectionSettings().unmuteDebounceMs)
+
+        harness.coordinator.activate()
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.MediaSession, durationMs = 25_000L),
+        )
+        runCurrent()
+
+        assertEquals(25_000L, harness.coordinator.uiState.value.currentDurationMs)
+        assertTrue(harness.volumeController.muted)
+
+        harness.coordinator.onPermissionRevoked()
+        runCurrent()
+
+        assertEquals(ProtectionState.Stopped, harness.coordinator.uiState.value.protectionState)
+        assertEquals(PlaybackClassification.Idle, harness.coordinator.uiState.value.classification)
+        assertTrue(harness.coordinator.uiState.value.permissionRevokedError)
+        assertFalse(harness.volumeController.muted)
+    }
+}
