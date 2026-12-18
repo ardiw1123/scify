@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0B0D0C" />
+  <title>Scify - Automatic Spotify Ad Muter for Android</title>
+  <meta
+    name="description"
+    content="Scify mutes Spotify ads automatically on Android and restores playback volume when music resumes. Runs 100% locally with no internet permission."
+  />
+  <link rel="icon" href="/assets/scify-logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Scify home">
+        <img
+          src="/assets/scify-logo.svg"
+          alt=""
+          width="32"
+          height="32"
+          decoding="async"
+        />
+        <span>Scify</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="#about">About</a>
+        <a class="nav-cta" href="/download" download="scify-v1.0.0.apk">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>Mute Spotify ads automatically.</h1>
+          <p class="hero-lead">
+            Scify listens to Spotify playback signals locally on your Android
+            device, mutes media volume during ad breaks, and restores your audio
+            when music returns.
+          </p>
+
+          <div class="hero-actions">
+            <a
+              id="download-btn"
+              class="btn-primary"
+              href="/download"
+              download="scify-v1.0.0.apk"
+            >
+              Download APK
+            </a>
+
+            <div class="stats-card" id="stats-card" aria-live="polite">
+              <span class="stats-label">Total downloads</span>
+              <div class="stats-value-row">
+                <span id="download-count" class="stats-value">Loading download count...</span>
+                <button
+                  id="retry-stats-btn"
+                  class="btn-retry"
+                  type="button"
+                  hidden
+                >
+                  Retry
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p id="release-meta" class="release-meta">
+            Version 1.0.0 &middot; 2.1 MB &middot; Android 8.0+
+          </p>
+        </div>
+
+        <figure class="hero-preview">
+          <div class="phone-frame">
+            <img
+              src="/assets/scify-preview.webp"
+              alt="Scify Android app showing active protection and an ad segment muted"
+              width="560"
+              height="1206"
+              fetchpriority="high"
+              decoding="async"
+            />
+          </div>
+          <figcaption class="preview-caption">
+            Protection screen during an active muted ad segment
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="about" class="about-section" aria-labelledby="about-heading">
+      <div class="container about-grid">
+        <div class="about-intro">
+          <h2 id="about-heading">About Scify</h2>
+          <p>
+            Scify reads active Spotify media metadata through Android
+            Notification Access and controls your local media stream without
+            routing audio through a VPN or external server.
+          </p>
+          <p class="about-compat">
+            Requires Android 8.0 or newer and the standard Spotify app. Spotify
+            Lite is not supported.
+          </p>
+        </div>
+
+        <ul class="feature-list">
+          <li class="feature-row">
+            <h3>Automatic mute and restore</h3>
+            <p>
+              Mutes media volume during ad breaks and applies a configurable
+              unmute delay (200 to 1500 ms) so short pauses do not leak audio.
+            </p>
+          </li>
+          <li class="feature-row">
+            <h3>100% offline, zero internet permission</h3>
+            <p>
+              Runs locally on your device with no internet permission in the
+              manifest, no account, and no analytics.
+            </p>
+          </li>
+          <li class="feature-row">
+            <h3>Bluetooth mode and Quick Settings</h3>
+            <p>
+              Includes optional numeric volume restore for Bluetooth headsets,
+              plus an instant mute toggle inside the app and Quick Settings tile.
+            </p>
+          </li>
+          <li class="feature-row">
+            <h3>Custom ad patterns and local logs</h3>
+            <p>
+              Add safe-mode ad title rules and inspect 7-day mute counts and the
+              latest 50 playback transitions stored on your device.
+            </p>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p id="footer-version">Scify &middot; Version 1.0.0</p>
+      <p>Offline Android utility &middot; MIT License</p>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
