@@ -390,6 +390,11 @@ a {
   margin: 0;
 }
 
+.footer-author {
+  color: var(--text);
+  font-weight: 600;
+}
+
 /* Mobile Breakpoint */
 @media (max-width: 820px) {
   .container {
