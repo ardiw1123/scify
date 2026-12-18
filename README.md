@@ -8,10 +8,10 @@ Scify targets Android SDK 36 (`compileSdk 37`) and supports Android 8.0 (`minSdk
 
 ## How detection works
 
-1. `ScifyNotificationListener` attaches to Android's `NotificationListenerService` and `MediaSessionManager` to observe active Spotify media metadata and playback state.
-2. When enabled, `SpotifyBroadcastReceiver` acts as an optional fallback for Spotify Device Broadcast Status updates while preserving duration metadata.
-3. `AdDetectorStateMachine` classifies ad segments, applies a configurable unmute debounce (`200` to `1500 ms`), and resets `manualOverrideActive` when a distinct new ad segment starts.
-4. `AndroidAudioVolumeController` verifies `PLAYBACK_TYPE_LOCAL` before adjusting stream volume so remote cast sessions stay untouched.
+1. `ScifyForegroundService` dynamically registers `SpotifyBroadcastReceiver` (`RECEIVER_EXPORTED`) to listen for Spotify Device Broadcast Status intents (`com.spotify.music.metadatachanged` and `com.spotify.music.playbackstatechanged`).
+2. `AdDetectorStateMachine` classifies ad segments from broadcast metadata, applies a configurable unmute debounce (`200` to `1500 ms`), and resets `manualOverrideActive` when a distinct new ad segment starts.
+3. `AndroidAudioVolumeController` mutes and restores `AudioManager.STREAM_MUSIC` (using `ADJUST_MUTE` / `ADJUST_UNMUTE`, or saved numeric levels in Bluetooth compatibility mode) and watches `Settings.System` via a `ContentObserver` with a `350 ms` self-action guard to detect `ManualOverride`.
+4. `SpotifySessionBridge` launches `com.spotify.music` and dispatches playback transport controls (`KEYCODE_MEDIA_PREVIOUS`, `KEYCODE_MEDIA_PLAY_PAUSE`, `KEYCODE_MEDIA_NEXT`) via `AudioManager.dispatchMediaKeyEvent`.
 
 ## Features
 
@@ -25,20 +25,23 @@ Scify targets Android SDK 36 (`compileSdk 37`) and supports Android 8.0 (`minSdk
 
 ## Privacy and permissions
 
-Scify runs locally on your device. Its manifest declares no `INTERNET` permission and no `RECEIVE_BOOT_COMPLETED` permission, and all settings, statistics, and logs remain in local DataStore storage.
+Scify runs locally on your device. Its manifest declares no `INTERNET`, no `RECEIVE_BOOT_COMPLETED`, and no `BIND_NOTIFICATION_LISTENER_SERVICE` permission, and all settings, statistics, and logs remain in local DataStore storage. Removing `BIND_NOTIFICATION_LISTENER_SERVICE` in `v1.0.1` keeps sideloading compatible with Google Play Protect Enhanced Fraud Protection.
 
 The app uses these permissions:
 
 | Permission | Purpose |
 | --- | --- |
-| `BIND_NOTIFICATION_LISTENER_SERVICE` | Read Spotify playback state and metadata |
-| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keep `ScifyForegroundService` active while listening |
-| `POST_NOTIFICATIONS` | Show the foreground service notification on Android 13+ |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keep `ScifyForegroundService` active while listening for Spotify Device Broadcast Status intents |
+| `POST_NOTIFICATIONS` | Show the persistent foreground service notification on Android 13+ |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Let users exempt the app from aggressive background limits |
+
+## Landing page
+
+Static landing page assets and the Cloudflare Worker live under `web/` (`web/public/` and `web/src/worker.js`, configured via `web/wrangler.jsonc`). The site is deployed on Cloudflare Workers (`scify-download.my.id`, `www.scify-download.my.id`) and Cloudflare Pages (`scify.pages.dev`), providing `/api/stats` and `/download` endpoints backed by Cloudflare KV (`STATS_KV`) and GitHub Releases metadata.
 
 ## Build and test
 
-Debug and instrumentation builds include `SimulatedSpotify` test fixtures under `app/src/debug` and `app/src/androidTest` for automated E2E testing. Release builds omit those fixtures and enable code shrinking and resource shrinking.
+Debug and instrumentation builds include `SimulatedSpotify` test fixtures under `app/src/debug` and `app/src/androidTest` for automated E2E testing. Release builds (`versionCode = 2`, `versionName = "1.0.1"`) omit those fixtures, load optional signing configuration from gitignored `keystore.properties` (or `SCIFY_KEYSTORE_*` environment variables), and use D8 dexing with `isMinifyEnabled = false` and `isShrinkResources = false`.
 
 Run verification tasks from the repository root with Gradle:
 
