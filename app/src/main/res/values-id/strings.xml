@@ -186,6 +186,4 @@
 
     <string name="settings_about_section">Tentang Scify</string>
     <string name="settings_version_format">Versi %1$s</string>
-    <string name="settings_about_privacy">Berjalan 100% lokal di perangkat tanpa izin internet, tanpa server, dan tanpa telemetri.</string>
-    <string name="settings_about_attribution">Lisensi MIT. Dibangun ulang dengan Kotlin dan Compose dari Mutify karya Teekam Suthar.</string>
 </resources>

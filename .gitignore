@@ -18,4 +18,8 @@
 /GLOSSARY.md
 /PRD.md
 /promo-video/
+/keystore/
+/keystore.properties
+/web/.wrangler/
+/web/node_modules/
 

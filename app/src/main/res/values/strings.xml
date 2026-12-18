@@ -186,6 +186,4 @@
 
     <string name="settings_about_section">About Scify</string>
     <string name="settings_version_format">Version %1$s</string>
-    <string name="settings_about_privacy">Runs 100% locally on your device with zero internet permission, no backend, and no telemetry.</string>
-    <string name="settings_about_attribution">MIT License. Built as a modern Kotlin and Compose fork of Mutify by Teekam Suthar.</string>
 </resources>

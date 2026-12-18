@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -34,6 +35,42 @@ android {
     namespace = "io.github.ardiw1123.scify"
     compileSdk = 37
 
+    val keystorePropertiesFile = rootProject.file("keystore.properties")
+    val keystoreProps = Properties().apply {
+        if (keystorePropertiesFile.exists()) {
+            keystorePropertiesFile.inputStream().use(::load)
+        }
+    }
+    val releaseStorePath = keystoreProps.getProperty("storeFile")
+        ?: System.getenv("SCIFY_KEYSTORE_PATH")
+        ?: ""
+    val releaseStorePassword = keystoreProps.getProperty("storePassword")
+        ?: System.getenv("SCIFY_KEYSTORE_PASSWORD")
+        ?: ""
+    val releaseKeyAlias = keystoreProps.getProperty("keyAlias")
+        ?: System.getenv("SCIFY_KEY_ALIAS")
+        ?: ""
+    val releaseKeyPassword = keystoreProps.getProperty("keyPassword")
+        ?: System.getenv("SCIFY_KEY_PASSWORD")
+        ?: ""
+    val releaseKeystoreFile = if (releaseStorePath.isNotBlank()) rootProject.file(releaseStorePath) else null
+    val hasReleaseSigning = releaseKeystoreFile != null &&
+        releaseKeystoreFile.exists() &&
+        releaseStorePassword.isNotBlank() &&
+        releaseKeyAlias.isNotBlank() &&
+        releaseKeyPassword.isNotBlank()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "io.github.ardiw1123.scify"
         minSdk = 26
@@ -46,6 +83,9 @@ android {
 
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
