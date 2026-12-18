@@ -1,9 +1,9 @@
 const GITHUB_RELEASES_API = "https://api.github.com/repos/ardiw1123/scify/releases";
 const FALLBACK_DOWNLOAD_URL =
-  "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.0.1.apk";
-const DEFAULT_VERSION = "1.0.1";
-const DEFAULT_FILE_NAME = "scify-v1.0.1.apk";
-const DEFAULT_SIZE_BYTES = 11055498;
+  "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.0.2.apk";
+const DEFAULT_VERSION = "1.0.2";
+const DEFAULT_FILE_NAME = "scify-v1.0.2.apk";
+const DEFAULT_SIZE_BYTES = 11056538;
 const CACHE_TTL_MS = 300_000;
 const RATE_LIMIT_BACKOFF_MS = 60_000;
 const CACHE_KEY = "github_release_stats";

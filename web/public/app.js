@@ -46,7 +46,7 @@
 
     if (retryBtn) retryBtn.hidden = true;
 
-    const version = typeof data.version === "string" && data.version.trim() ? data.version.trim() : "1.0.1";
+    const version = typeof data.version === "string" && data.version.trim() ? data.version.trim() : "1.0.2";
     const sizeText = formatMegabytes(data.sizeBytes) || "10.5 MB";
 
     if (metaEl) {
