@@ -28,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -122,13 +123,17 @@ class QuickSettingsTileE2ETest {
 
     @Test
     fun tileOpensPermissionGateWithoutCrashWhenPermissionsMissing() {
+        assumeTrue(
+            "POST_NOTIFICATIONS runtime gate requires Android 13+",
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        )
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         uiDevice.pressHome()
         uiDevice.waitForIdle()
 
-        E2ETestHelpers.disallowNotificationListener(instrumentation)
+        E2ETestHelpers.revokeNotificationPermission(instrumentation)
         waitUntilCondition(timeoutMs = 5_000L) {
-            !appContainer().permissionChecker.checkStatus().notificationAccessGranted
+            !appContainer().permissionChecker.checkStatus().postNotificationsGranted
         }
         assertFalse(appContainer().permissionChecker.checkStatus().allRequiredGranted)
 
@@ -148,7 +153,7 @@ class QuickSettingsTileE2ETest {
                 .isNotEmpty()
         }
         composeRule.onNodeWithTag(ScifyTestTags.ONBOARDING_SCREEN).assertIsDisplayed()
-        composeRule.onNodeWithTag(ScifyTestTags.PERM_NOTIFICATION_ACCESS_BTN).assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.PERM_POST_NOTIFICATIONS_BTN).assertIsDisplayed()
         assertEquals(
             ProtectionState.Stopped,
             appContainer().protectionCoordinator.uiState.value.protectionState,

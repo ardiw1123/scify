@@ -1,7 +1,6 @@
 package io.github.ardiw1123.scify.platform.permission
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,21 +8,18 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 data class PermissionStatus(
-    val notificationAccessGranted: Boolean,
     val postNotificationsGranted: Boolean,
     val batteryOptimizationIgnored: Boolean,
 ) {
     val allRequiredGranted: Boolean
-        get() = notificationAccessGranted && postNotificationsGranted
+        get() = postNotificationsGranted
 }
 
 interface PermissionChecker {
     fun checkStatus(): PermissionStatus
-    fun createNotificationAccessIntent(): Intent
     fun createAppNotificationSettingsIntent(): Intent
     fun createBatteryOptimizationIntent(): Intent
 }
@@ -34,15 +30,9 @@ class AndroidPermissionChecker(
 
     override fun checkStatus(): PermissionStatus {
         return PermissionStatus(
-            notificationAccessGranted = isNotificationAccessGranted(),
             postNotificationsGranted = isPostNotificationsGranted(),
             batteryOptimizationIgnored = isBatteryOptimizationIgnored(),
         )
-    }
-
-    override fun createNotificationAccessIntent(): Intent {
-        return Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     override fun createAppNotificationSettingsIntent(): Intent {
@@ -68,22 +58,6 @@ class AndroidPermissionChecker(
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    private fun isNotificationAccessGranted(): Boolean {
-        val compatGranted = runCatching {
-            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
-        }.getOrDefault(false)
-        if (compatGranted) return true
-
-        val enabledListeners = runCatching {
-            Settings.Secure.getString(context.contentResolver, ENABLED_NOTIFICATION_LISTENERS)
-        }.getOrNull().orEmpty()
-
-        return enabledListeners.split(':').any { rawEntry ->
-            val component = ComponentName.unflattenFromString(rawEntry)
-            component?.packageName == context.packageName || rawEntry.contains(context.packageName)
-        }
-    }
-
     private fun isPostNotificationsGranted(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
@@ -98,9 +72,5 @@ class AndroidPermissionChecker(
     private fun isBatteryOptimizationIgnored(): Boolean {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         return powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
-    }
-
-    companion object {
-        private const val ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
     }
 }

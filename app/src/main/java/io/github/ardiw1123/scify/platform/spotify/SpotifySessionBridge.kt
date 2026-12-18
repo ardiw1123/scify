@@ -4,9 +4,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.session.MediaController
-import android.media.session.PlaybackState
+import android.media.AudioManager
 import android.os.Build
+import android.os.SystemClock
+import android.view.KeyEvent
 import io.github.ardiw1123.scify.domain.model.PlaybackSignal
 
 interface SpotifyBridge {
@@ -21,11 +22,8 @@ class SpotifySessionBridge(
     private val context: Context,
 ) : SpotifyBridge {
 
-    @Volatile
-    private var activeController: MediaController? = null
-
-    fun attachController(controller: MediaController?) {
-        activeController = controller
+    private val audioManager by lazy {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     }
 
     override fun isSpotifyInstalled(): Boolean {
@@ -61,20 +59,21 @@ class SpotifySessionBridge(
     }
 
     override fun skipToPrevious() {
-        activeController?.transportControls?.skipToPrevious()
+        dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     }
 
     override fun togglePlayPause() {
-        val controller = activeController ?: return
-        val state = controller.playbackState?.state
-        if (state == PlaybackState.STATE_PLAYING) {
-            controller.transportControls.pause()
-        } else {
-            controller.transportControls.play()
-        }
+        dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     }
 
     override fun skipToNext() {
-        activeController?.transportControls?.skipToNext()
+        dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    }
+
+    private fun dispatchMediaKey(keyCode: Int) {
+        val manager = audioManager ?: return
+        val eventTime = SystemClock.uptimeMillis()
+        manager.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0))
+        manager.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0))
     }
 }

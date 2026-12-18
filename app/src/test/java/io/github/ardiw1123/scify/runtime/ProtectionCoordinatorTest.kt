@@ -112,18 +112,13 @@ class ProtectionCoordinatorTest {
     }
 
     private class FakePermissionChecker(
-        var notificationAccessGranted: Boolean = true,
         var postNotificationsGranted: Boolean = true,
         var batteryOptimizationIgnored: Boolean = true,
     ) : PermissionChecker {
         override fun checkStatus(): PermissionStatus = PermissionStatus(
-            notificationAccessGranted = notificationAccessGranted,
             postNotificationsGranted = postNotificationsGranted,
             batteryOptimizationIgnored = batteryOptimizationIgnored,
         )
-
-        override fun createNotificationAccessIntent(): Intent =
-            error("Not used in JVM unit tests")
 
         override fun createAppNotificationSettingsIntent(): Intent =
             error("Not used in JVM unit tests")
@@ -367,7 +362,7 @@ class ProtectionCoordinatorTest {
         assertFalse(harness.coordinator.uiState.value.permissionRevokedError)
 
         // Attempting activate() while required permission is missing remains Stopped with error.
-        harness.permissionChecker.notificationAccessGranted = false
+        harness.permissionChecker.postNotificationsGranted = false
         harness.coordinator.activate()
         runCurrent()
         assertEquals(ProtectionState.Stopped, harness.coordinator.uiState.value.protectionState)

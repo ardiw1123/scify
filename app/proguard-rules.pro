@@ -1,7 +1,6 @@
 # Keep manifest-declared Scify components under AGP 9.1 R8 class repackaging
 -keep public class io.github.ardiw1123.scify.ScifyApplication { *; }
 -keep public class io.github.ardiw1123.scify.MainActivity { *; }
--keep public class io.github.ardiw1123.scify.service.ScifyNotificationListener { *; }
 -keep public class io.github.ardiw1123.scify.service.ScifyForegroundService { *; }
 -keep public class io.github.ardiw1123.scify.service.ScifyTileService { *; }
 

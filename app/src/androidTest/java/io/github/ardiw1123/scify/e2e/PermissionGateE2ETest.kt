@@ -1,5 +1,6 @@
 package io.github.ardiw1123.scify.e2e
 
+import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,6 +18,7 @@ import io.github.ardiw1123.scify.ScifyApplication
 import io.github.ardiw1123.scify.ui.ScifyTestTags
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,13 +48,17 @@ class PermissionGateE2ETest {
 
     @Test
     fun permissionGateBlocksHomeUntilRequiredPermissionsGranted() {
+        assumeTrue(
+            "POST_NOTIFICATIONS runtime gate requires Android 13+",
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        )
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val targetContext = instrumentation.targetContext
         val container = ScifyApplication.from(targetContext).container
 
-        E2ETestHelpers.disallowNotificationListener(instrumentation)
+        E2ETestHelpers.revokeNotificationPermission(instrumentation)
         E2ETestHelpers.waitUntil(timeoutMs = 3_000L) {
-            !container.permissionChecker.checkStatus().notificationAccessGranted
+            !container.permissionChecker.checkStatus().postNotificationsGranted
         }
 
         val launched = ActivityScenario.launch(MainActivity::class.java)

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Scify</string>
-    <string name="notification_listener_label">Scify Playback Listener</string>
     <string name="tile_label">Scify Protection</string>
     <string name="fgs_channel_name">Protection Status</string>
     <string name="fgs_channel_description">Shows the current Protection State while Scify monitors Spotify playback.</string>
@@ -42,8 +41,8 @@
     <string name="fgs_body_paused">Tap Resume to continue automatic Ad Segment muting.</string>
     <string name="fgs_title_stopped">Protection stopped</string>
     <string name="fgs_body_stopped">Scify is not monitoring Spotify playback.</string>
-    <string name="fgs_title_permission_revoked">Notification Access revoked</string>
-    <string name="fgs_body_permission_revoked">Open Scify to restore Notification Access and resume protection.</string>
+    <string name="fgs_title_permission_revoked">Notification permission revoked</string>
+    <string name="fgs_body_permission_revoked">Open Scify to allow Notifications and resume protection.</string>
 
     <string name="tile_subtitle_active">Active</string>
     <string name="tile_subtitle_paused">Paused</string>
@@ -56,18 +55,13 @@
 
     <!-- Onboarding / Permission Gate -->
     <string name="onboarding_title">Permission Gate</string>
-    <string name="onboarding_subtitle">Grant required permissions so Scify can read Spotify Playback Signals and keep background protection visible.</string>
-    <string name="onboarding_offline_note">100% local on your device. No internet permission, no account, and no messaging content is read.</string>
+    <string name="onboarding_subtitle">Enable Spotify Device Broadcast Status and grant notification permission so Scify can detect Spotify Playback Signals.</string>
+    <string name="onboarding_offline_note">100% local on your device. No internet permission, no account, and no notification access permission required.</string>
     <string name="onboarding_badge_required">Required</string>
     <string name="onboarding_badge_recommended">Recommended</string>
-    <string name="onboarding_badge_optional">Optional</string>
     <string name="onboarding_status_granted">Granted</string>
     <string name="onboarding_status_missing">Not granted</string>
     <string name="onboarding_status_not_required">Not required on this Android version</string>
-
-    <string name="perm_notification_access_title">Notification Access</string>
-    <string name="perm_notification_access_desc">Allows Scify to query active MediaSession metadata for Spotify only.</string>
-    <string name="perm_notification_access_btn">Open Notification Access</string>
 
     <string name="perm_post_notifications_title">Notifications</string>
     <string name="perm_post_notifications_desc">Required on Android 13 and newer to display the persistent protection notification.</string>
@@ -78,11 +72,11 @@
     <string name="perm_battery_btn">Open Battery Settings</string>
 
     <string name="perm_spotify_broadcast_title">Spotify Device Broadcast Status</string>
-    <string name="perm_spotify_broadcast_desc">Optional fallback inside Spotify Settings if MediaSession metadata is delayed.</string>
+    <string name="perm_spotify_broadcast_desc">Open Spotify Settings and enable Device Broadcast Status so Scify can detect songs and ads.</string>
     <string name="perm_spotify_broadcast_btn">Open Spotify</string>
 
     <string name="onboarding_continue_btn">Continue to Home</string>
-    <string name="onboarding_locked_hint">Grant Notification Access and Notifications to unlock the dashboard.</string>
+    <string name="onboarding_locked_hint">Allow Notifications to unlock the dashboard.</string>
 
     <!-- Home Screen -->
     <string name="home_title">Protection</string>
@@ -106,7 +100,7 @@
     <string name="home_playback_next_cd">Next track</string>
     <string name="home_open_spotify_btn">Open Spotify</string>
     <string name="home_spotify_not_installed">Spotify is not installed on this device.</string>
-    <string name="home_permission_revoked_banner">Notification Access was revoked. Grant access again to resume monitoring.</string>
+    <string name="home_permission_revoked_banner">Notification permission was revoked. Allow notifications again to resume monitoring.</string>
     <string name="home_open_permissions_btn">Open Permission Gate</string>
 
     <!-- Activity Screen -->

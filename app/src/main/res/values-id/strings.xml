@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Scify</string>
-    <string name="notification_listener_label">Pemantau Pemutaran Scify</string>
     <string name="tile_label">Proteksi Scify</string>
     <string name="fgs_channel_name">Status Proteksi</string>
     <string name="fgs_channel_description">Menampilkan Status Proteksi saat Scify memantau pemutaran Spotify.</string>
@@ -42,8 +41,8 @@
     <string name="fgs_body_paused">Ketuk Lanjutkan untuk mengaktifkan kembali pembisuan Segmen Iklan otomatis.</string>
     <string name="fgs_title_stopped">Proteksi dihentikan</string>
     <string name="fgs_body_stopped">Scify tidak sedang memantau pemutaran Spotify.</string>
-    <string name="fgs_title_permission_revoked">Akses Notifikasi dicabut</string>
-    <string name="fgs_body_permission_revoked">Buka Scify untuk memulihkan Akses Notifikasi dan melanjutkan proteksi.</string>
+    <string name="fgs_title_permission_revoked">Izin notifikasi dicabut</string>
+    <string name="fgs_body_permission_revoked">Buka Scify untuk mengizinkan Notifikasi dan melanjutkan proteksi.</string>
 
     <string name="tile_subtitle_active">Aktif</string>
     <string name="tile_subtitle_paused">Dijeda</string>
@@ -56,18 +55,13 @@
 
     <!-- Onboarding / Permission Gate -->
     <string name="onboarding_title">Gerbang Izin</string>
-    <string name="onboarding_subtitle">Berikan izin wajib agar Scify dapat membaca Sinyal Pemutaran Spotify dan menjaga proteksi tetap terlihat di latar belakang.</string>
-    <string name="onboarding_offline_note">100% lokal di perangkat Anda. Tanpa izin internet, tanpa akun, dan tanpa membaca isi pesan notifikasi lain.</string>
+    <string name="onboarding_subtitle">Aktifkan Device Broadcast Status di Spotify dan berikan izin notifikasi agar Scify dapat membaca Sinyal Pemutaran Spotify.</string>
+    <string name="onboarding_offline_note">100% lokal di perangkat Anda. Tanpa izin internet, tanpa akun, dan tanpa izin akses notifikasi.</string>
     <string name="onboarding_badge_required">Wajib</string>
     <string name="onboarding_badge_recommended">Disarankan</string>
-    <string name="onboarding_badge_optional">Opsional</string>
     <string name="onboarding_status_granted">Diizinkan</string>
     <string name="onboarding_status_missing">Belum diizinkan</string>
     <string name="onboarding_status_not_required">Tidak wajib di versi Android ini</string>
-
-    <string name="perm_notification_access_title">Akses Notifikasi</string>
-    <string name="perm_notification_access_desc">Mengizinkan Scify membaca metadata MediaSession aktif khusus milik Spotify.</string>
-    <string name="perm_notification_access_btn">Buka Akses Notifikasi</string>
 
     <string name="perm_post_notifications_title">Notifikasi</string>
     <string name="perm_post_notifications_desc">Wajib di Android 13 ke atas untuk menampilkan notifikasi Status Proteksi yang persisten.</string>
@@ -78,11 +72,11 @@
     <string name="perm_battery_btn">Buka Pengaturan Baterai</string>
 
     <string name="perm_spotify_broadcast_title">Device Broadcast Status Spotify</string>
-    <string name="perm_spotify_broadcast_desc">Jalur cadangan opsional di pengaturan Spotify bila metadata MediaSession terlambat.</string>
+    <string name="perm_spotify_broadcast_desc">Buka Pengaturan Spotify lalu aktifkan Device Broadcast Status agar Scify dapat mendeteksi lagu dan iklan.</string>
     <string name="perm_spotify_broadcast_btn">Buka Spotify</string>
 
     <string name="onboarding_continue_btn">Masuk ke Beranda</string>
-    <string name="onboarding_locked_hint">Izinkan Akses Notifikasi dan Notifikasi untuk membuka dasbor utama.</string>
+    <string name="onboarding_locked_hint">Izinkan Notifikasi untuk membuka dasbor utama.</string>
 
     <!-- Home Screen -->
     <string name="home_title">Proteksi</string>
@@ -106,7 +100,7 @@
     <string name="home_playback_next_cd">Lagu berikutnya</string>
     <string name="home_open_spotify_btn">Buka Spotify</string>
     <string name="home_spotify_not_installed">Spotify belum terpasang di perangkat ini.</string>
-    <string name="home_permission_revoked_banner">Akses Notifikasi dicabut. Berikan izin kembali untuk melanjutkan pemantauan.</string>
+    <string name="home_permission_revoked_banner">Izin Notifikasi dicabut. Berikan izin kembali untuk melanjutkan pemantauan.</string>
     <string name="home_open_permissions_btn">Buka Gerbang Izin</string>
 
     <!-- Activity Screen -->

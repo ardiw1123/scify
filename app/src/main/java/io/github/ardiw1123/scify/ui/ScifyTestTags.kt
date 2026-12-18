@@ -3,7 +3,6 @@ package io.github.ardiw1123.scify.ui
 object ScifyTestTags {
     const val ONBOARDING_SCREEN = "onboarding_screen"
     const val ONBOARDING_CONTINUE_BTN = "onboarding_continue_btn"
-    const val PERM_NOTIFICATION_ACCESS_BTN = "perm_notification_access_btn"
     const val PERM_POST_NOTIFICATIONS_BTN = "perm_post_notifications_btn"
     const val PERM_BATTERY_BTN = "perm_battery_btn"
     const val PERM_SPOTIFY_BROADCAST_BTN = "perm_spotify_broadcast_btn"

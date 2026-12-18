@@ -131,27 +131,22 @@ fun OnboardingScreen(
         }
 
         PermissionChecklistCard(
-            title = stringResource(R.string.perm_notification_access_title),
-            description = stringResource(R.string.perm_notification_access_desc),
+            title = stringResource(R.string.perm_spotify_broadcast_title),
+            description = stringResource(R.string.perm_spotify_broadcast_desc),
             importanceLabel = stringResource(R.string.onboarding_badge_required),
-            statusLabel = stringResource(
-                if (status.notificationAccessGranted) {
-                    R.string.onboarding_status_granted
-                } else {
-                    R.string.onboarding_status_missing
-                },
-            ),
-            isPositiveStatus = status.notificationAccessGranted,
-            isNeutralStatus = false,
-            buttonLabel = stringResource(R.string.perm_notification_access_btn),
-            buttonVariant = if (status.notificationAccessGranted) {
-                ScifyButtonVariant.Tonal
+            statusLabel = null,
+            isPositiveStatus = false,
+            isNeutralStatus = true,
+            buttonLabel = stringResource(R.string.perm_spotify_broadcast_btn),
+            buttonVariant = ScifyButtonVariant.Secondary,
+            buttonTag = ScifyTestTags.PERM_SPOTIFY_BROADCAST_BTN,
+            extraNote = if (spotifyMissingFeedback) {
+                stringResource(R.string.home_spotify_not_installed)
             } else {
-                ScifyButtonVariant.Secondary
+                null
             },
-            buttonTag = ScifyTestTags.PERM_NOTIFICATION_ACCESS_BTN,
             onActionClick = {
-                launchIntentSafely(context, permissionChecker.createNotificationAccessIntent())
+                spotifyMissingFeedback = !spotifyBridge.openSpotify()
             },
         )
 
@@ -229,26 +224,6 @@ fun OnboardingScreen(
                         permissionChecker.createBatteryOptimizationIntent(),
                     )
                 }
-            },
-        )
-
-        PermissionChecklistCard(
-            title = stringResource(R.string.perm_spotify_broadcast_title),
-            description = stringResource(R.string.perm_spotify_broadcast_desc),
-            importanceLabel = stringResource(R.string.onboarding_badge_optional),
-            statusLabel = null,
-            isPositiveStatus = false,
-            isNeutralStatus = true,
-            buttonLabel = stringResource(R.string.perm_spotify_broadcast_btn),
-            buttonVariant = ScifyButtonVariant.Tonal,
-            buttonTag = ScifyTestTags.PERM_SPOTIFY_BROADCAST_BTN,
-            extraNote = if (spotifyMissingFeedback) {
-                stringResource(R.string.home_spotify_not_installed)
-            } else {
-                null
-            },
-            onActionClick = {
-                spotifyMissingFeedback = !spotifyBridge.openSpotify()
             },
         )
 

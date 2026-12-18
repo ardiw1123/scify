@@ -12,8 +12,6 @@ import kotlin.math.max
 internal object E2ETestHelpers {
 
     const val PACKAGE_NAME = "io.github.ardiw1123.scify"
-    const val LISTENER_COMPONENT =
-        "$PACKAGE_NAME/io.github.ardiw1123.scify.service.ScifyNotificationListener"
     const val TILE_COMPONENT =
         "$PACKAGE_NAME/io.github.ardiw1123.scify.service.ScifyTileService"
 
@@ -49,21 +47,6 @@ internal object E2ETestHelpers {
     }
 
     fun grantRequiredPermissions(instrumentation: Instrumentation) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            runShellCommand(instrumentation, "cmd notification allow_listener $LISTENER_COMPONENT")
-        } else {
-            val current = runShellCommand(instrumentation, "settings get secure enabled_notification_listeners")
-                .trim()
-                .takeIf { it.isNotEmpty() && it != "null" }
-            val parts = current?.split(":")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-            if (LISTENER_COMPONENT !in parts) {
-                val updated = (parts + LISTENER_COMPONENT).joinToString(":")
-                runShellCommand(
-                    instrumentation,
-                    "settings put secure enabled_notification_listeners $updated",
-                )
-            }
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runShellCommand(
                 instrumentation,
@@ -72,21 +55,11 @@ internal object E2ETestHelpers {
         }
     }
 
-    fun disallowNotificationListener(instrumentation: Instrumentation) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            runShellCommand(instrumentation, "cmd notification disallow_listener $LISTENER_COMPONENT")
-        } else {
-            val current = runShellCommand(instrumentation, "settings get secure enabled_notification_listeners")
-                .trim()
-                .takeIf { it.isNotEmpty() && it != "null" }
-            val remaining = current?.split(":")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() && it != LISTENER_COMPONENT }
-                .orEmpty()
-            val updated = remaining.joinToString(":")
+    fun revokeNotificationPermission(instrumentation: Instrumentation) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runShellCommand(
                 instrumentation,
-                "settings put secure enabled_notification_listeners $updated",
+                "pm revoke $PACKAGE_NAME ${Manifest.permission.POST_NOTIFICATIONS}",
             )
         }
     }

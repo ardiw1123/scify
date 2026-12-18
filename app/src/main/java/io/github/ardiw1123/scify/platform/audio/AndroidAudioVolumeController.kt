@@ -83,12 +83,6 @@ class AndroidAudioVolumeController(
         }
     }
 
-    fun notifyAudioInfoChanged(@Suppress("UNUSED_PARAMETER") currentVolume: Int) {
-        val localVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val isNowMuted = audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
-        handleObservedVolumeChange(localVolume, isNowMuted)
-    }
-
     private fun setStreamVolumeSafe(volume: Int): Boolean = try {
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
         true
