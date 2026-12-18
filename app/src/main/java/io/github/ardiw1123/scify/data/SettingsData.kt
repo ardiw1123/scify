@@ -55,6 +55,7 @@ data class ScifySettings(
     val unmuteDebounceMs: Int = DetectionSettings.DEFAULT_UNMUTE_DEBOUNCE_MS,
     val bluetoothCompatMode: Boolean = false,
     val autoLaunchSpotifyOnActivate: Boolean = false,
+    val onboardingCompleted: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.Dark,
     val appLanguage: AppLanguage = AppLanguage.System,
     val customAdPatterns: List<CustomAdPatternDto> = emptyList(),

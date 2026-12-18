@@ -36,6 +36,12 @@ class SettingsRepository(
         }
     }
 
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        dataStore.updateData { current ->
+            current.copy(onboardingCompleted = completed)
+        }
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.updateData { current ->
             current.copy(themeMode = mode)

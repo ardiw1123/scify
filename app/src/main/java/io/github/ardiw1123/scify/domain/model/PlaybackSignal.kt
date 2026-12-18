@@ -16,6 +16,8 @@ data class PlaybackSignal(
     val isPlaying: Boolean,
     val timestampMs: Long,
     val source: SignalSource,
+    val playbackPositionMs: Long? = null,
+    val timeSentMs: Long? = null,
 ) {
     companion object {
         const val SPOTIFY_PACKAGE = "com.spotify.music"

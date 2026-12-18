@@ -57,6 +57,8 @@ class ProtectionCoordinator(
 ) {
     private val stateLock = Any()
     private var debounceJob: Job? = null
+    private var trackEndJob: Job? = null
+    private var boundarySilenceJob: Job? = null
     private var lastMediaSessionSignalMs: Long = Long.MIN_VALUE / 4
 
     private val latestSettings: StateFlow<ScifySettings> = settingsRepository.settings.stateIn(
@@ -130,6 +132,7 @@ class ProtectionCoordinator(
         val currentSettings = latestSettings.value.toDetectionSettings()
         val updatedState = synchronized(stateLock) {
             cancelDebounceLocked()
+            cancelBoundaryJobsLocked()
             lastMediaSessionSignalMs = Long.MIN_VALUE / 4
             val output = stateMachine.onProtectionStateChanged(
                 newState = ProtectionState.Paused,
@@ -178,6 +181,7 @@ class ProtectionCoordinator(
         val currentSettings = latestSettings.value.toDetectionSettings()
         val updatedState = synchronized(stateLock) {
             cancelDebounceLocked()
+            cancelBoundaryJobsLocked()
             lastMediaSessionSignalMs = Long.MIN_VALUE / 4
             val output = stateMachine.onProtectionStateChanged(
                 newState = ProtectionState.Stopped,
@@ -228,6 +232,8 @@ class ProtectionCoordinator(
                 }
             }
 
+            cancelBoundaryJobsLocked()
+
             val isAlreadyMuted = volumeController.isCurrentlyMuted(currentSettings.bluetoothCompatMode)
             val output = stateMachine.onPlaybackSignal(
                 signal = signal,
@@ -245,6 +251,8 @@ class ProtectionCoordinator(
             if (hasNotificationRelevantChange(previous, next)) {
                 sideEffectState = next
             }
+
+            scheduleBoundaryAdMonitorLocked(signal, output.snapshot.classification)
         }
 
         sideEffectState?.let { updated ->
@@ -261,6 +269,7 @@ class ProtectionCoordinator(
             ) {
                 return
             }
+            cancelBoundarySilenceJobLocked()
             executeCommandsLocked(output.commands)
             val previous = _uiState.value
             val next = buildUiState(
@@ -283,6 +292,7 @@ class ProtectionCoordinator(
         val currentSettings = latestSettings.value.toDetectionSettings()
         val updatedState = synchronized(stateLock) {
             cancelDebounceLocked()
+            cancelBoundaryJobsLocked()
             lastMediaSessionSignalMs = Long.MIN_VALUE / 4
             val output = stateMachine.onPermissionRevoked(
                 settings = currentSettings,
@@ -378,6 +388,169 @@ class ProtectionCoordinator(
         debounceJob = null
     }
 
+    private fun cancelBoundaryJobsLocked() {
+        trackEndJob?.cancel()
+        trackEndJob = null
+        cancelBoundarySilenceJobLocked()
+    }
+
+    private fun cancelBoundarySilenceJobLocked() {
+        boundarySilenceJob?.cancel()
+        boundarySilenceJob = null
+    }
+
+    private fun scheduleBoundaryAdMonitorLocked(
+        signal: PlaybackSignal,
+        classification: PlaybackClassification,
+    ) {
+        if (signal.source != SignalSource.BroadcastFallback || signal.durationMs <= 0L) {
+            return
+        }
+
+        val elapsedSinceSentMs = signal.timeSentMs
+            ?.let { (signal.timestampMs - it).coerceAtLeast(0L) }
+            ?: 0L
+
+        if (
+            signal.isPlaying &&
+            (classification == PlaybackClassification.TrackPlaying ||
+                classification == PlaybackClassification.UnmutePending)
+        ) {
+            val positionMs = (signal.playbackPositionMs ?: 0L).coerceIn(0L, signal.durationMs)
+            val remainingMs = signal.durationMs - positionMs - elapsedSinceSentMs
+            if (remainingMs >= -STALE_BROADCAST_TOLERANCE_MS) {
+                val delayMs = (remainingMs + TRACK_END_GRACE_MS).coerceAtLeast(TRACK_END_MIN_DELAY_MS)
+                scheduleTrackBoundaryCheckLocked(delayMs, signal.timestampMs)
+            }
+        } else if (!signal.isPlaying && classification == PlaybackClassification.Idle) {
+            val positionMs = signal.playbackPositionMs ?: -1L
+            if (
+                positionMs >= 0L &&
+                (signal.durationMs - positionMs) <= TRACK_END_NEAR_THRESHOLD_MS &&
+                elapsedSinceSentMs <= STALE_BROADCAST_TOLERANCE_MS
+            ) {
+                scheduleTrackBoundaryCheckLocked(TRACK_END_POST_PAUSE_CHECK_MS, signal.timestampMs)
+            }
+        }
+    }
+
+    private fun scheduleTrackBoundaryCheckLocked(
+        initialDelayMs: Long,
+        expectedSignalTimestampMs: Long,
+    ) {
+        trackEndJob?.cancel()
+        trackEndJob = scope.launch {
+            delay(initialDelayMs)
+            val retryDelays = longArrayOf(0L, TRACK_BOUNDARY_RETRY_DELAY_MS, TRACK_BOUNDARY_RETRY_DELAY_MS)
+            for (extraWaitMs in retryDelays) {
+                if (extraWaitMs > 0L) {
+                    delay(extraWaitMs)
+                }
+                if (!isActive) return@launch
+
+                var sideEffectState: ProtectionUiState? = null
+                var shouldReturn = false
+                synchronized(stateLock) {
+                    val snapshot = stateMachine.snapshot
+                    if (
+                        snapshot.protectionState != ProtectionState.Active ||
+                        snapshot.classification == PlaybackClassification.AdPlaying ||
+                        snapshot.lastSignal?.timestampMs != expectedSignalTimestampMs
+                    ) {
+                        shouldReturn = true
+                        return@synchronized
+                    }
+
+                    if (!volumeController.isMediaAudioActive()) {
+                        return@synchronized
+                    }
+
+                    val settings = latestSettings.value.toDetectionSettings()
+                    val alreadyMuted = volumeController.isCurrentlyMuted(settings.bluetoothCompatMode)
+                    val output = stateMachine.onTrackBoundaryAdDetected(
+                        timestampMs = clock.nowEpochMs(),
+                        settings = settings,
+                        isStreamAlreadyMuted = alreadyMuted,
+                    )
+                    executeCommandsLocked(output.commands)
+                    val previous = _uiState.value
+                    val next = buildUiState(
+                        snapshot = output.snapshot,
+                        emergencyMuted = previous.emergencyMuted,
+                        permissionRevokedError = previous.permissionRevokedError,
+                    )
+                    _uiState.value = next
+                    if (hasNotificationRelevantChange(previous, next)) {
+                        sideEffectState = next
+                    }
+                    startBoundarySilenceMonitorLocked()
+                    shouldReturn = true
+                }
+
+                sideEffectState?.let { updated ->
+                    onProtectionStateSideEffect(updated.protectionState, updated)
+                }
+                if (shouldReturn) return@launch
+            }
+        }
+    }
+
+    private fun startBoundarySilenceMonitorLocked() {
+        boundarySilenceJob?.cancel()
+        boundarySilenceJob = scope.launch {
+            var consecutiveSilentPolls = 0
+            while (isActive) {
+                delay(BOUNDARY_SILENCE_POLL_MS)
+                var sideEffectState: ProtectionUiState? = null
+                var shouldStop = false
+                synchronized(stateLock) {
+                    val snapshot = stateMachine.snapshot
+                    if (
+                        snapshot.protectionState != ProtectionState.Active ||
+                        snapshot.classification != PlaybackClassification.AdPlaying ||
+                        snapshot.lastReason != AdMatchReason.TrackBoundaryAdSuspected
+                    ) {
+                        shouldStop = true
+                        return@synchronized
+                    }
+
+                    if (volumeController.isMediaAudioActive()) {
+                        consecutiveSilentPolls = 0
+                        return@synchronized
+                    }
+
+                    consecutiveSilentPolls += 1
+                    if (consecutiveSilentPolls < BOUNDARY_SILENCE_RESTORE_POLLS) {
+                        return@synchronized
+                    }
+
+                    val settings = latestSettings.value.toDetectionSettings()
+                    val output = stateMachine.onTrackBoundarySilenceRestored(
+                        timestampMs = clock.nowEpochMs(),
+                        settings = settings,
+                    )
+                    val restored = executeCommandsLocked(output.commands)
+                    val previous = _uiState.value
+                    val next = buildUiState(
+                        snapshot = output.snapshot,
+                        emergencyMuted = if (restored) false else previous.emergencyMuted,
+                        permissionRevokedError = previous.permissionRevokedError,
+                    )
+                    _uiState.value = next
+                    if (hasNotificationRelevantChange(previous, next)) {
+                        sideEffectState = next
+                    }
+                    shouldStop = true
+                }
+
+                sideEffectState?.let { updated ->
+                    onProtectionStateSideEffect(updated.protectionState, updated)
+                }
+                if (shouldStop) return@launch
+            }
+        }
+    }
+
     private fun buildUiState(
         snapshot: DetectorSnapshot,
         emergencyMuted: Boolean,
@@ -414,6 +587,14 @@ class ProtectionCoordinator(
 
     companion object {
         const val MEDIA_SESSION_PRIORITY_WINDOW_MS = 1500L
+        const val TRACK_END_GRACE_MS = 250L
+        const val TRACK_END_MIN_DELAY_MS = 250L
+        const val STALE_BROADCAST_TOLERANCE_MS = 5_000L
+        const val TRACK_END_NEAR_THRESHOLD_MS = 3_000L
+        const val TRACK_END_POST_PAUSE_CHECK_MS = 700L
+        const val TRACK_BOUNDARY_RETRY_DELAY_MS = 800L
+        const val BOUNDARY_SILENCE_POLL_MS = 2_000L
+        const val BOUNDARY_SILENCE_RESTORE_POLLS = 3
 
         fun parseBroadcastDurationMs(rawLength: Any?): Long = when (rawLength) {
             is Long -> rawLength.coerceAtLeast(0L)

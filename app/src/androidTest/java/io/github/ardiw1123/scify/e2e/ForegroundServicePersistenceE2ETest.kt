@@ -333,7 +333,8 @@ class ForegroundServicePersistenceE2ETest {
             appContainer().settingsRepository.setAppLanguage(
                 io.github.ardiw1123.scify.data.AppLanguage.English,
             )
-            appContainer().settingsRepository.settings.first()
+            appContainer().settingsRepository.setOnboardingCompleted(true)
+            appContainer().settingsRepository.settings.first { it.onboardingCompleted }
         }
     }
 

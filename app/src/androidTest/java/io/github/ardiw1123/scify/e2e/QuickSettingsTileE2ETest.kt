@@ -209,7 +209,8 @@ class QuickSettingsTileE2ETest {
         }
         runBlocking {
             appContainer().settingsRepository.setAppLanguage(AppLanguage.English)
-            appContainer().settingsRepository.settings.first()
+            appContainer().settingsRepository.setOnboardingCompleted(true)
+            appContainer().settingsRepository.settings.first { it.onboardingCompleted }
         }
     }
 

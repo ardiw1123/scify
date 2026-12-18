@@ -75,6 +75,8 @@ class AndroidAudioVolumeController(
             (useBluetoothCompat && audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0)
     }
 
+    override fun isMediaAudioActive(): Boolean = audioManager.isMusicActive
+
     override fun setEmergencyMute(muted: Boolean, useBluetoothCompat: Boolean) {
         if (muted) {
             mute(useBluetoothCompat)

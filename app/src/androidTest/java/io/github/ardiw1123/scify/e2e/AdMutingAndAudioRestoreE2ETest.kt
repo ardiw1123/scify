@@ -65,10 +65,12 @@ class AdMutingAndAudioRestoreE2ETest {
             container.settingsRepository.setUnmuteDebounceMs(400)
             container.settingsRepository.setBluetoothCompatMode(false)
             container.settingsRepository.setAutoLaunchSpotifyOnActivate(false)
+            container.settingsRepository.setOnboardingCompleted(true)
             container.settingsRepository.settings.first { settings ->
                 settings.unmuteDebounceMs == 400 &&
                     !settings.bluetoothCompatMode &&
-                    !settings.autoLaunchSpotifyOnActivate
+                    !settings.autoLaunchSpotifyOnActivate &&
+                    settings.onboardingCompleted
             }
         }
         assertTrue(

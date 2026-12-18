@@ -557,6 +557,7 @@ class SettingsActivityAndLocaleE2ETest {
             settingsRepo.setUnmuteDebounceMs(DetectionSettings.DEFAULT_UNMUTE_DEBOUNCE_MS)
             settingsRepo.setBluetoothCompatMode(false)
             settingsRepo.setAutoLaunchSpotifyOnActivate(false)
+            settingsRepo.setOnboardingCompleted(true)
             val existingPatterns = settingsRepo.settings.first().customAdPatterns
             existingPatterns.forEach { pattern ->
                 settingsRepo.deleteCustomPattern(pattern.id)
@@ -567,6 +568,7 @@ class SettingsActivityAndLocaleE2ETest {
                     s.unmuteDebounceMs == DetectionSettings.DEFAULT_UNMUTE_DEBOUNCE_MS &&
                     !s.bluetoothCompatMode &&
                     !s.autoLaunchSpotifyOnActivate &&
+                    s.onboardingCompleted &&
                     s.customAdPatterns.isEmpty()
             }
         }

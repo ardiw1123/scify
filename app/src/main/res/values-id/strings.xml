@@ -54,14 +54,16 @@
     <string name="state_error_generic">Gagal memuat data lokal. Periksa penyimpanan perangkat atau coba lagi.</string>
 
     <!-- Onboarding / Permission Gate -->
-    <string name="onboarding_title">Gerbang Izin</string>
-    <string name="onboarding_subtitle">Aktifkan Device Broadcast Status di Spotify dan berikan izin notifikasi agar Scify dapat membaca Sinyal Pemutaran Spotify.</string>
+    <string name="onboarding_title">Pengaturan &amp; Izin</string>
+    <string name="onboarding_subtitle">Lengkapi izin yang diperlukan dan pengaturan siaran Spotify agar Scify dapat membisukan iklan secara otomatis.</string>
     <string name="onboarding_offline_note">100% lokal di perangkat Anda. Tanpa izin internet, tanpa akun, dan tanpa izin akses notifikasi.</string>
     <string name="onboarding_badge_required">Wajib</string>
     <string name="onboarding_badge_recommended">Disarankan</string>
     <string name="onboarding_status_granted">Diizinkan</string>
     <string name="onboarding_status_missing">Belum diizinkan</string>
     <string name="onboarding_status_not_required">Tidak wajib di versi Android ini</string>
+    <string name="onboarding_status_detected">Terdeteksi</string>
+    <string name="onboarding_status_setup_in_spotify">Aktifkan di Spotify</string>
 
     <string name="perm_post_notifications_title">Notifikasi</string>
     <string name="perm_post_notifications_desc">Wajib di Android 13 ke atas untuk menampilkan notifikasi Status Proteksi yang persisten.</string>
@@ -72,8 +74,8 @@
     <string name="perm_battery_btn">Buka Pengaturan Baterai</string>
 
     <string name="perm_spotify_broadcast_title">Device Broadcast Status Spotify</string>
-    <string name="perm_spotify_broadcast_desc">Buka Pengaturan Spotify lalu aktifkan Device Broadcast Status agar Scify dapat mendeteksi lagu dan iklan.</string>
-    <string name="perm_spotify_broadcast_btn">Buka Spotify</string>
+    <string name="perm_spotify_broadcast_desc">Membuka langsung menu Pemutaran di Spotify agar Anda bisa mengaktifkan Device broadcast status, lalu buka ulang Spotify.</string>
+    <string name="perm_spotify_broadcast_btn">Buka Pengaturan Spotify</string>
 
     <string name="onboarding_continue_btn">Masuk ke Beranda</string>
     <string name="onboarding_locked_hint">Izinkan Notifikasi untuk membuka dasbor utama.</string>

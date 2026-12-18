@@ -3,6 +3,8 @@ package io.github.ardiw1123.scify.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import io.github.ardiw1123.scify.ScifyApplication
 import io.github.ardiw1123.scify.domain.model.PlaybackSignal
 import io.github.ardiw1123.scify.domain.model.ProtectionState
@@ -31,6 +33,23 @@ class SpotifyBroadcastReceiver : BroadcastReceiver() {
             currentState.currentDurationMs
         } else {
             0L
+        }
+
+        val playbackPositionMs = if (extras.containsKey(EXTRA_PLAYBACK_POSITION)) {
+            @Suppress("DEPRECATION")
+            ProtectionCoordinator.parseBroadcastDurationMs(extras.get(EXTRA_PLAYBACK_POSITION))
+        } else if (action == ACTION_METADATA_CHANGED) {
+            0L
+        } else {
+            null
+        }
+
+        val timeSentMs = if (extras.containsKey(EXTRA_TIME_SENT)) {
+            @Suppress("DEPRECATION")
+            ProtectionCoordinator.parseBroadcastDurationMs(extras.get(EXTRA_TIME_SENT))
+                .takeIf { it > 0L }
+        } else {
+            null
         }
 
         val title = extras.getString(EXTRA_TRACK)
@@ -70,6 +89,8 @@ class SpotifyBroadcastReceiver : BroadcastReceiver() {
             isPlaying = isPlaying,
             timestampMs = container.clock.nowEpochMs(),
             source = SignalSource.BroadcastFallback,
+            playbackPositionMs = playbackPositionMs,
+            timeSentMs = timeSentMs,
         )
         coordinator.onPlaybackSignal(signal)
     }
@@ -85,5 +106,21 @@ class SpotifyBroadcastReceiver : BroadcastReceiver() {
         private const val EXTRA_ALBUM = "album"
         private const val EXTRA_LENGTH = "length"
         private const val EXTRA_PLAYING = "playing"
+        private const val EXTRA_PLAYBACK_POSITION = "playbackPosition"
+        private const val EXTRA_TIME_SENT = "timeSent"
+
+        fun hasStickySpotifyBroadcast(context: Context): Boolean = runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                null,
+                IntentFilter(ACTION_METADATA_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED,
+            ) != null || ContextCompat.registerReceiver(
+                context,
+                null,
+                IntentFilter(ACTION_PLAYBACK_STATE_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED,
+            ) != null
+        }.getOrDefault(false)
     }
 }

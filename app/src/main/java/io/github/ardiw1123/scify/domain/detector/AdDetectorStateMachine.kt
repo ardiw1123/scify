@@ -197,6 +197,111 @@ class AdDetectorStateMachine(
         return DetectorOutput(updatedSnapshot, commands)
     }
 
+    fun onTrackBoundaryAdDetected(
+        timestampMs: Long,
+        settings: DetectionSettings,
+        isStreamAlreadyMuted: Boolean,
+    ): DetectorOutput {
+        if (
+            snapshot.protectionState != ProtectionState.Active ||
+            snapshot.classification == PlaybackClassification.AdPlaying
+        ) {
+            return DetectorOutput(snapshot, emptyList())
+        }
+
+        val commands = mutableListOf<DetectorCommand>()
+        if (snapshot.classification == PlaybackClassification.UnmutePending) {
+            commands += DetectorCommand.CancelDebounce
+        }
+
+        val previousSignal = snapshot.lastSignal
+        val syntheticSignal = PlaybackSignal(
+            packageName = PlaybackSignal.SPOTIFY_PACKAGE,
+            title = "Advertisement (track boundary)",
+            artist = "Spotify",
+            album = previousSignal?.album,
+            mediaId = null,
+            durationMs = DEFAULT_ESTIMATED_AD_DURATION_MS,
+            isPlaying = true,
+            timestampMs = timestampMs,
+            source = SignalSource.BroadcastFallback,
+        )
+
+        val newManagedMute = !isStreamAlreadyMuted
+        val diagnosticAction = if (isStreamAlreadyMuted) {
+            DiagnosticAction.SkippedPreMuted
+        } else {
+            commands += DetectorCommand.MuteAudio(settings.bluetoothCompatMode)
+            commands += DetectorCommand.RecordMutedAd(
+                estimatedDurationMs = DEFAULT_ESTIMATED_AD_DURATION_MS,
+                timestampMs = timestampMs,
+            )
+            DiagnosticAction.Muted
+        }
+
+        val updatedSnapshot = snapshot.copy(
+            classification = PlaybackClassification.AdPlaying,
+            managedMuteActive = newManagedMute,
+            manualOverrideActive = false,
+            lastSignal = syntheticSignal,
+            lastReason = AdMatchReason.TrackBoundaryAdSuspected,
+        )
+        snapshot = updatedSnapshot
+
+        commands += DetectorCommand.LogDiagnostic(
+            buildDiagnostic(
+                signal = syntheticSignal,
+                timestampMs = timestampMs,
+                classification = PlaybackClassification.AdPlaying,
+                reason = AdMatchReason.TrackBoundaryAdSuspected,
+                action = diagnosticAction,
+            ),
+        )
+
+        return DetectorOutput(updatedSnapshot, commands)
+    }
+
+    fun onTrackBoundarySilenceRestored(
+        timestampMs: Long,
+        settings: DetectionSettings,
+    ): DetectorOutput {
+        if (
+            snapshot.protectionState != ProtectionState.Active ||
+            snapshot.classification != PlaybackClassification.AdPlaying ||
+            snapshot.lastReason != AdMatchReason.TrackBoundaryAdSuspected
+        ) {
+            return DetectorOutput(snapshot, emptyList())
+        }
+
+        val commands = mutableListOf<DetectorCommand>()
+        val action = if (snapshot.managedMuteActive) {
+            commands += DetectorCommand.RestoreAudio(settings.bluetoothCompatMode)
+            DiagnosticAction.Restored
+        } else {
+            DiagnosticAction.ClassifiedIdle
+        }
+
+        val updatedSnapshot = snapshot.copy(
+            classification = PlaybackClassification.Idle,
+            managedMuteActive = false,
+            manualOverrideActive = false,
+            lastReason = AdMatchReason.PlaybackInactive,
+        )
+        snapshot = updatedSnapshot
+
+        commands += DetectorCommand.LogDiagnostic(
+            buildDiagnostic(
+                signal = snapshot.lastSignal,
+                timestampMs = timestampMs,
+                classification = PlaybackClassification.Idle,
+                reason = AdMatchReason.PlaybackInactive,
+                action = action,
+            ),
+        )
+
+        return DetectorOutput(updatedSnapshot, commands)
+    }
+
     private fun handleIdle(
         signal: PlaybackSignal,
         result: ClassificationResult,

@@ -454,4 +454,30 @@ class AdDetectorStateMachineTest {
         assertTrue(secondAdDirect.snapshot.managedMuteActive)
         assertTrue(secondAdDirect.commands.contains(DetectorCommand.MuteAudio(useBluetoothCompat = false)))
     }
+
+    @Test
+    fun trackBoundaryAdDetectedAndSilenceRestoredTransitionCleanly() {
+        val sm = createStateMachine()
+        val settings = DetectionSettings(bluetoothCompatMode = true)
+        sm.onProtectionStateChanged(ProtectionState.Active, settings, 1_000L)
+        sm.onPlaybackSignal(trackSignal(timestampMs = 2_000L), settings, isStreamAlreadyMuted = false)
+
+        val boundaryOut = sm.onTrackBoundaryAdDetected(
+            timestampMs = 245_000L,
+            settings = settings,
+            isStreamAlreadyMuted = false,
+        )
+        assertEquals(PlaybackClassification.AdPlaying, boundaryOut.snapshot.classification)
+        assertEquals(AdMatchReason.TrackBoundaryAdSuspected, boundaryOut.snapshot.lastReason)
+        assertTrue(boundaryOut.snapshot.managedMuteActive)
+        assertTrue(boundaryOut.commands.contains(DetectorCommand.MuteAudio(useBluetoothCompat = true)))
+
+        val restoreOut = sm.onTrackBoundarySilenceRestored(
+            timestampMs = 260_000L,
+            settings = settings,
+        )
+        assertEquals(PlaybackClassification.Idle, restoreOut.snapshot.classification)
+        assertFalse(restoreOut.snapshot.managedMuteActive)
+        assertTrue(restoreOut.commands.contains(DetectorCommand.RestoreAudio(useBluetoothCompat = true)))
+    }
 }

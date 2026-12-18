@@ -2,6 +2,8 @@ package io.github.ardiw1123.scify.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,7 +42,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ardiw1123.scify.R
-import io.github.ardiw1123.scify.data.ScifySettings
+import io.github.ardiw1123.scify.data.ThemeMode
 import io.github.ardiw1123.scify.di.ScifyAppContainer
 import io.github.ardiw1123.scify.domain.model.ProtectionState
 import io.github.ardiw1123.scify.ui.activity.ActivityScreen
@@ -47,6 +50,7 @@ import io.github.ardiw1123.scify.ui.home.HomeScreen
 import io.github.ardiw1123.scify.ui.onboarding.OnboardingScreen
 import io.github.ardiw1123.scify.ui.settings.SettingsScreen
 import io.github.ardiw1123.scify.ui.theme.ScifyTheme
+import kotlinx.coroutines.launch
 
 private enum class ScifyTab {
     Home,
@@ -59,16 +63,14 @@ fun ScifyApp(
     container: ScifyAppContainer,
     modifier: Modifier = Modifier,
 ) {
-    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(
-        initialValue = ScifySettings(),
+    val loadedSettings by container.settingsRepository.settings.collectAsStateWithLifecycle(
+        initialValue = null,
     )
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
 
     var permissionStatus by remember {
         mutableStateOf(container.permissionChecker.checkStatus())
-    }
-    var onboardingDismissed by rememberSaveable {
-        mutableStateOf(permissionStatus.allRequiredGranted)
     }
     var userRequestedPermissionGate by rememberSaveable {
         mutableStateOf(false)
@@ -83,7 +85,6 @@ fun ScifyApp(
                 val updated = container.permissionChecker.checkStatus()
                 permissionStatus = updated
                 if (!updated.allRequiredGranted) {
-                    onboardingDismissed = false
                     if (container.protectionCoordinator.uiState.value.protectionState != ProtectionState.Stopped) {
                         container.protectionCoordinator.onPermissionRevoked()
                     }
@@ -96,11 +97,27 @@ fun ScifyApp(
         }
     }
 
-    val showOnboarding = !permissionStatus.allRequiredGranted ||
-        !onboardingDismissed ||
+    val settings = loadedSettings
+    if (settings == null) {
+        ScifyTheme(themeMode = ThemeMode.Dark) {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            )
+        }
+        return
+    }
+
+    val showOnboarding = !settings.onboardingCompleted ||
+        !permissionStatus.allRequiredGranted ||
         userRequestedPermissionGate
 
-    BackHandler(enabled = userRequestedPermissionGate && permissionStatus.allRequiredGranted) {
+    BackHandler(
+        enabled = userRequestedPermissionGate &&
+            settings.onboardingCompleted &&
+            permissionStatus.allRequiredGranted,
+    ) {
         userRequestedPermissionGate = false
     }
 
@@ -128,8 +145,10 @@ fun ScifyApp(
                         val latest = container.permissionChecker.checkStatus()
                         permissionStatus = latest
                         if (latest.allRequiredGranted) {
-                            onboardingDismissed = true
                             userRequestedPermissionGate = false
+                            coroutineScope.launch {
+                                container.settingsRepository.setOnboardingCompleted(true)
+                            }
                         }
                     },
                     modifier = Modifier.padding(innerPadding),

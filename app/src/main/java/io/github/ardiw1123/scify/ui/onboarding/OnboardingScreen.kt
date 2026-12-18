@@ -63,6 +63,9 @@ fun OnboardingScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var status by remember { mutableStateOf(permissionChecker.checkStatus()) }
+    var spotifyBroadcastDetected by remember {
+        mutableStateOf(spotifyBridge.hasRecentSpotifyBroadcast())
+    }
     var requestedPostNotifications by rememberSaveable { mutableStateOf(false) }
     var hadRationaleBeforeRequest by remember { mutableStateOf(false) }
     var spotifyMissingFeedback by rememberSaveable { mutableStateOf(false) }
@@ -84,10 +87,11 @@ fun OnboardingScreen(
         }
     }
 
-    DisposableEffect(lifecycleOwner, permissionChecker) {
+    DisposableEffect(lifecycleOwner, permissionChecker, spotifyBridge) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 status = permissionChecker.checkStatus()
+                spotifyBroadcastDetected = spotifyBridge.hasRecentSpotifyBroadcast()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -134,11 +138,21 @@ fun OnboardingScreen(
             title = stringResource(R.string.perm_spotify_broadcast_title),
             description = stringResource(R.string.perm_spotify_broadcast_desc),
             importanceLabel = stringResource(R.string.onboarding_badge_required),
-            statusLabel = null,
-            isPositiveStatus = false,
-            isNeutralStatus = true,
+            statusLabel = stringResource(
+                if (spotifyBroadcastDetected) {
+                    R.string.onboarding_status_detected
+                } else {
+                    R.string.onboarding_status_setup_in_spotify
+                },
+            ),
+            isPositiveStatus = spotifyBroadcastDetected,
+            isNeutralStatus = !spotifyBroadcastDetected,
             buttonLabel = stringResource(R.string.perm_spotify_broadcast_btn),
-            buttonVariant = ScifyButtonVariant.Secondary,
+            buttonVariant = if (spotifyBroadcastDetected) {
+                ScifyButtonVariant.Tonal
+            } else {
+                ScifyButtonVariant.Secondary
+            },
             buttonTag = ScifyTestTags.PERM_SPOTIFY_BROADCAST_BTN,
             extraNote = if (spotifyMissingFeedback) {
                 stringResource(R.string.home_spotify_not_installed)
@@ -146,7 +160,7 @@ fun OnboardingScreen(
                 null
             },
             onActionClick = {
-                spotifyMissingFeedback = !spotifyBridge.openSpotify()
+                spotifyMissingFeedback = !spotifyBridge.openSpotifyBroadcastSettings()
             },
         )
 

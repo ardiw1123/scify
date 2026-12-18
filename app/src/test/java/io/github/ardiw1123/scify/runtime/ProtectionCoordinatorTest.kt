@@ -8,6 +8,7 @@ import io.github.ardiw1123.scify.data.ScifySettings
 import io.github.ardiw1123.scify.data.SettingsRepository
 import io.github.ardiw1123.scify.domain.clock.Clock
 import io.github.ardiw1123.scify.domain.detector.AdDetectorStateMachine
+import io.github.ardiw1123.scify.domain.model.AdMatchReason
 import io.github.ardiw1123.scify.domain.model.DiagnosticAction
 import io.github.ardiw1123.scify.domain.model.PlaybackClassification
 import io.github.ardiw1123.scify.domain.model.PlaybackSignal
@@ -58,6 +59,7 @@ class ProtectionCoordinatorTest {
 
     private class FakeVolumeController : VolumeController {
         var muted: Boolean = false
+        var mediaAudioActive: Boolean = true
         var muteCalls: Int = 0
         var restoreCalls: Int = 0
         var lastMuteCompatFlag: Boolean? = null
@@ -79,6 +81,8 @@ class ProtectionCoordinatorTest {
         }
 
         override fun isCurrentlyMuted(useBluetoothCompat: Boolean): Boolean = muted
+
+        override fun isMediaAudioActive(): Boolean = mediaAudioActive
 
         override fun observeManualOverride(): Flow<Unit> = overrideFlow
 
@@ -499,5 +503,166 @@ class ProtectionCoordinatorTest {
         assertEquals(PlaybackClassification.Idle, harness.coordinator.uiState.value.classification)
         assertTrue(harness.coordinator.uiState.value.permissionRevokedError)
         assertFalse(harness.volumeController.muted)
+    }
+
+    @Test
+    fun broadcastTrackBoundaryWithoutAdBroadcastMutesWhenMusicActiveAndUnmutesOnNextTrack() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.volumeController.mediaAudioActive = true
+
+        val baseTime = harness.clock.nowMs
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = baseTime,
+                source = SignalSource.BroadcastFallback,
+                title = "Ending Song",
+                artist = "Band",
+            ).copy(
+                durationMs = 10_000L,
+                playbackPositionMs = 8_000L,
+                timeSentMs = baseTime,
+            ),
+        )
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+
+        // Advance right up to 2,249 ms (remaining 2,000 + grace 250 = 2,250 ms)
+        advanceTimeBy(2_249L)
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+
+        // Cross boundary without a new broadcast while audio is still active -> boundary ad mute!
+        advanceTimeBy(2L)
+        runCurrent()
+        assertTrue(harness.volumeController.muted)
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertEquals(AdMatchReason.TrackBoundaryAdSuspected, harness.coordinator.uiState.value.lastReason)
+        assertEquals(1, harness.activityRepository.statistics.first().allTimeMutedSegments)
+
+        // Next song arrives -> debounce -> unmute and schedule timer for the new song.
+        val nextTrackTime = baseTime + 15_000L
+        harness.clock.nowMs = nextTrackTime
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = nextTrackTime,
+                source = SignalSource.BroadcastFallback,
+                title = "Next Song",
+                artist = "Artist 2",
+            ).copy(
+                durationMs = 10_000L,
+                playbackPositionMs = 0L,
+                timeSentMs = nextTrackTime,
+            ),
+        )
+        runCurrent()
+        assertEquals(PlaybackClassification.UnmutePending, harness.coordinator.uiState.value.classification)
+
+        advanceTimeBy(450L)
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+        assertEquals(PlaybackClassification.TrackPlaying, harness.coordinator.uiState.value.classification)
+
+        // Verify next song's boundary timer is also active when no subsequent track arrives.
+        advanceTimeBy(9_900L)
+        runCurrent()
+        assertTrue(harness.volumeController.muted)
+        assertEquals(AdMatchReason.TrackBoundaryAdSuspected, harness.coordinator.uiState.value.lastReason)
+    }
+
+    @Test
+    fun broadcastTrackBoundaryDoesNotMuteWhenMusicStopsOrTrackPausedMidSong() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.volumeController.mediaAudioActive = false
+
+        val baseTime = harness.clock.nowMs
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = baseTime,
+                source = SignalSource.BroadcastFallback,
+            ).copy(
+                durationMs = 10_000L,
+                playbackPositionMs = 8_000L,
+                timeSentMs = baseTime,
+            ),
+        )
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+
+        // Mid-song pause should also cancel pending track boundary timer even if audio resumes externally.
+        harness.volumeController.mediaAudioActive = true
+        val t2 = baseTime + 6_000L
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = t2, source = SignalSource.BroadcastFallback).copy(
+                durationMs = 180_000L,
+                playbackPositionMs = 0L,
+                timeSentMs = t2,
+                isPlaying = true,
+            ),
+        )
+        val t3 = t2 + 30_000L
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = t3, source = SignalSource.BroadcastFallback).copy(
+                durationMs = 180_000L,
+                playbackPositionMs = 30_000L,
+                timeSentMs = t3,
+                isPlaying = false,
+            ),
+        )
+        advanceTimeBy(200_000L)
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+    }
+
+    @Test
+    fun staleBroadcastDoesNotTriggerMuteAndEndOfTrackPauseTriggersIfAudioActive() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.volumeController.mediaAudioActive = true
+
+        // Stale sticky broadcast from 10 minutes ago
+        val now = harness.clock.nowMs
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = now, source = SignalSource.BroadcastFallback).copy(
+                durationMs = 180_000L,
+                playbackPositionMs = 179_000L,
+                timeSentMs = now - 600_000L,
+                isPlaying = true,
+            ),
+        )
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+
+        // Fresh pause right at end of track while Spotify still plays audio -> ad!
+        val t2 = now + 6_000L
+        harness.clock.nowMs = t2
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = t2, source = SignalSource.BroadcastFallback).copy(
+                durationMs = 180_000L,
+                playbackPositionMs = 179_500L,
+                timeSentMs = t2,
+                isPlaying = false,
+            ),
+        )
+        advanceTimeBy(800L)
+        runCurrent()
+        assertTrue(harness.volumeController.muted)
+        assertEquals(AdMatchReason.TrackBoundaryAdSuspected, harness.coordinator.uiState.value.lastReason)
+
+        // Continuous silence (3 x 2s = 6s) restores volume cleanly.
+        harness.volumeController.mediaAudioActive = false
+        advanceTimeBy(6_100L)
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+        assertEquals(PlaybackClassification.Idle, harness.coordinator.uiState.value.classification)
     }
 }

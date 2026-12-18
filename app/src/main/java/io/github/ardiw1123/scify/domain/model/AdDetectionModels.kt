@@ -6,6 +6,7 @@ enum class AdMatchReason {
     CustomAdPattern,
     ShortDurationMissingArtist,
     MidBreakBlankTitleHold,
+    TrackBoundaryAdSuspected,
     NotAnAd,
     PlaybackInactive,
     NonSpotifyIgnored,

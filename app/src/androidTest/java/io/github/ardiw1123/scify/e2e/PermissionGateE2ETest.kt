@@ -16,6 +16,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ardiw1123.scify.MainActivity
 import io.github.ardiw1123.scify.ScifyApplication
 import io.github.ardiw1123.scify.ui.ScifyTestTags
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -39,11 +41,68 @@ class PermissionGateE2ETest {
 
     @After
     fun tearDown() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         runCatching {
             scenario?.close()
         }
         scenario = null
-        E2ETestHelpers.grantRequiredPermissions(InstrumentationRegistry.getInstrumentation())
+        E2ETestHelpers.grantRequiredPermissions(instrumentation)
+        runCatching {
+            val container = ScifyApplication.from(instrumentation.targetContext).container
+            runBlocking {
+                container.settingsRepository.setOnboardingCompleted(true)
+                container.settingsRepository.settings.first { it.onboardingCompleted }
+            }
+        }
+    }
+
+    @Test
+    fun firstLaunchShowsSetupChecklistAndPersistsContinue() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val container = ScifyApplication.from(instrumentation.targetContext).container
+        E2ETestHelpers.grantRequiredPermissions(instrumentation)
+        runBlocking {
+            container.settingsRepository.setOnboardingCompleted(false)
+            container.settingsRepository.settings.first { !it.onboardingCompleted }
+        }
+
+        val launched = ActivityScenario.launch(MainActivity::class.java)
+        scenario = launched
+
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule
+                .onAllNodesWithTag(ScifyTestTags.ONBOARDING_SCREEN)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithTag(ScifyTestTags.PERM_SPOTIFY_BROADCAST_BTN).assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.ONBOARDING_CONTINUE_BTN)
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule
+                .onAllNodesWithTag(ScifyTestTags.HOME_SCREEN)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        runBlocking {
+            container.settingsRepository.settings.first { it.onboardingCompleted }
+        }
+
+        launched.close()
+        scenario = null
+
+        val relaunched = ActivityScenario.launch(MainActivity::class.java)
+        scenario = relaunched
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule
+                .onAllNodesWithTag(ScifyTestTags.HOME_SCREEN)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithTag(ScifyTestTags.ONBOARDING_SCREEN).assertDoesNotExist()
     }
 
     @Test

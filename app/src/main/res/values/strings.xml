@@ -54,14 +54,16 @@
     <string name="state_error_generic">Could not load local data. Check storage permissions or retry.</string>
 
     <!-- Onboarding / Permission Gate -->
-    <string name="onboarding_title">Permission Gate</string>
-    <string name="onboarding_subtitle">Enable Spotify Device Broadcast Status and grant notification permission so Scify can detect Spotify Playback Signals.</string>
+    <string name="onboarding_title">Setup &amp; Permissions</string>
+    <string name="onboarding_subtitle">Complete these permissions and Spotify broadcast steps so Scify can mute ads automatically and stay visible in the background.</string>
     <string name="onboarding_offline_note">100% local on your device. No internet permission, no account, and no notification access permission required.</string>
     <string name="onboarding_badge_required">Required</string>
     <string name="onboarding_badge_recommended">Recommended</string>
     <string name="onboarding_status_granted">Granted</string>
     <string name="onboarding_status_missing">Not granted</string>
     <string name="onboarding_status_not_required">Not required on this Android version</string>
+    <string name="onboarding_status_detected">Detected</string>
+    <string name="onboarding_status_setup_in_spotify">Enable in Spotify</string>
 
     <string name="perm_post_notifications_title">Notifications</string>
     <string name="perm_post_notifications_desc">Required on Android 13 and newer to display the persistent protection notification.</string>
@@ -72,8 +74,8 @@
     <string name="perm_battery_btn">Open Battery Settings</string>
 
     <string name="perm_spotify_broadcast_title">Spotify Device Broadcast Status</string>
-    <string name="perm_spotify_broadcast_desc">Open Spotify Settings and enable Device Broadcast Status so Scify can detect songs and ads.</string>
-    <string name="perm_spotify_broadcast_btn">Open Spotify</string>
+    <string name="perm_spotify_broadcast_desc">Opens Spotify Playback settings so you can turn on Device broadcast status, then restart Spotify.</string>
+    <string name="perm_spotify_broadcast_btn">Open Spotify Settings</string>
 
     <string name="onboarding_continue_btn">Continue to Home</string>
     <string name="onboarding_locked_hint">Allow Notifications to unlock the dashboard.</string>
