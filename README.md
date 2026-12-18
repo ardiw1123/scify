@@ -8,10 +8,10 @@ Scify targets Android SDK 36 (`compileSdk 37`) and supports Android 8.0 (`minSdk
 
 ## How detection works
 
-1. `ScifyForegroundService` dynamically registers `SpotifyBroadcastReceiver` (`RECEIVER_EXPORTED`) to listen for Spotify Device Broadcast Status intents (`com.spotify.music.metadatachanged` and `com.spotify.music.playbackstatechanged`).
-2. `AdDetectorStateMachine` classifies ad segments from broadcast metadata, applies a configurable unmute debounce (`200` to `1500 ms`), and resets `manualOverrideActive` when a distinct new ad segment starts.
+1. `ScifyForegroundService` dynamically registers `SpotifyBroadcastReceiver` (`RECEIVER_EXPORTED`) to listen for Spotify Device Broadcast Status intents (`com.spotify.music.metadatachanged` and `com.spotify.music.playbackstatechanged`), including `length`, `playbackPosition`, and `timeSent`.
+2. `AdDetectorStateMachine` classifies explicit ad metadata (`spotify:ad:`, built-in markers, safe-mode custom patterns) and `ProtectionCoordinator` schedules a song-end boundary check paired with `AudioManager.isMusicActive` so ads that start without explicit ad metadata still mute automatically; a configurable unmute debounce (`200` to `1500 ms`) holds volume until the next track starts, and `manualOverrideActive` resets when a distinct new ad segment starts.
 3. `AndroidAudioVolumeController` mutes and restores `AudioManager.STREAM_MUSIC` (using `ADJUST_MUTE` / `ADJUST_UNMUTE`, or saved numeric levels in Bluetooth compatibility mode) and watches `Settings.System` via a `ContentObserver` with a `350 ms` self-action guard to detect `ManualOverride`.
-4. `SpotifySessionBridge` launches `com.spotify.music` and dispatches playback transport controls (`KEYCODE_MEDIA_PREVIOUS`, `KEYCODE_MEDIA_PLAY_PAUSE`, `KEYCODE_MEDIA_NEXT`) via `AudioManager.dispatchMediaKeyEvent`.
+4. `SpotifySessionBridge` launches Spotify directly to its Playback settings screen (`spotify:settings:playback`, falling back to `ACTION_APPLICATION_PREFERENCES` or app launch) during onboarding, checks sticky broadcast availability, and dispatches playback transport controls (`KEYCODE_MEDIA_PREVIOUS`, `KEYCODE_MEDIA_PLAY_PAUSE`, `KEYCODE_MEDIA_NEXT`) via `AudioManager.dispatchMediaKeyEvent`.
 
 ## Features
 
@@ -41,7 +41,7 @@ Static landing page assets and the Cloudflare Worker live under `web/` (`web/pub
 
 ## Build and test
 
-Debug and instrumentation builds include `SimulatedSpotify` test fixtures under `app/src/debug` and `app/src/androidTest` for automated E2E testing. Release builds (`versionCode = 2`, `versionName = "1.0.1"`) omit those fixtures, load optional signing configuration from gitignored `keystore.properties` (or `SCIFY_KEYSTORE_*` environment variables), and use D8 dexing with `isMinifyEnabled = false` and `isShrinkResources = false`.
+Debug and instrumentation builds include `SimulatedSpotify` test fixtures under `app/src/debug` and `app/src/androidTest` for automated E2E testing. Release builds (`versionCode = 3`, `versionName = "1.0.2"`) omit those fixtures, load optional signing configuration from gitignored `keystore.properties` (or `SCIFY_KEYSTORE_*` environment variables), and use D8 dexing with `isMinifyEnabled = false` and `isShrinkResources = false`.
 
 Run verification tasks from the repository root with Gradle:
 
