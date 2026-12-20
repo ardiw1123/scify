@@ -1,0 +1,31 @@
+{
+  "manifest_version": 2,
+  "name": "Scify Web Bridge",
+  "version": "1.0.0",
+  "description": "Playback metadata and transport bridge for Scify Web Player.",
+  "applications": {
+    "gecko": {
+      "id": "scify-web-bridge@scify.local"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "geckoViewAddons"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://open.spotify.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
