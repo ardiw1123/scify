@@ -13,6 +13,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -22,12 +23,18 @@ import io.github.ardiw1123.scify.R
 import io.github.ardiw1123.scify.ScifyApplication
 import io.github.ardiw1123.scify.domain.model.WebPlayerUiState
 import io.github.ardiw1123.scify.platform.webplayer.WebPlayerController
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 
 class WebPlayerForegroundService : LifecycleService() {
 
     private var mediaSession: MediaSession? = null
     private var stopping = false
+    private var lastNotificationKey: NotificationKey? = null
+    private var lastMetadataKey: MediaMetadataKey? = null
+    private var lastPlaybackIsPlaying: Boolean? = null
+    private var lastPlaybackPositionMs: Long = 0L
+    private var lastPlaybackRealtimeMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -37,7 +44,14 @@ class WebPlayerForegroundService : LifecycleService() {
         mediaSession = session
 
         val initialState = controller.uiState.value
-        updateMediaSession(session, initialState)
+        val nowElapsedMs = SystemClock.elapsedRealtime()
+        lastMetadataKey = MediaMetadataKey.from(initialState)
+        updateMediaMetadata(session, initialState)
+        lastPlaybackIsPlaying = initialState.isPlaying
+        lastPlaybackPositionMs = initialState.positionMs.coerceAtLeast(0L)
+        lastPlaybackRealtimeMs = nowElapsedMs
+        updatePlaybackState(session, initialState)
+        lastNotificationKey = NotificationKey.from(initialState)
         startForegroundInternal(buildNotification(session, initialState))
 
         lifecycleScope.launch {
@@ -46,9 +60,7 @@ class WebPlayerForegroundService : LifecycleService() {
                     return@collect
                 }
                 val activeSession = mediaSession ?: return@collect
-                updateMediaSession(activeSession, state)
-                val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                manager?.notify(NOTIFICATION_ID, buildNotification(activeSession, state))
+                syncMediaSessionAndNotification(activeSession, state)
             }
         }
     }
@@ -125,7 +137,39 @@ class WebPlayerForegroundService : LifecycleService() {
         }
     }
 
-    private fun updateMediaSession(session: MediaSession, state: WebPlayerUiState) {
+    private fun syncMediaSessionAndNotification(session: MediaSession, state: WebPlayerUiState) {
+        val metadataKey = MediaMetadataKey.from(state)
+        if (metadataKey != lastMetadataKey) {
+            lastMetadataKey = metadataKey
+            updateMediaMetadata(session, state)
+        }
+
+        val nowElapsedMs = SystemClock.elapsedRealtime()
+        val clampedPositionMs = state.positionMs.coerceAtLeast(0L)
+        val previousIsPlaying = lastPlaybackIsPlaying
+        val isStateTransition = previousIsPlaying == null || previousIsPlaying != state.isPlaying
+        val expectedPositionMs = if (previousIsPlaying == true) {
+            lastPlaybackPositionMs + (nowElapsedMs - lastPlaybackRealtimeMs).coerceAtLeast(0L)
+        } else {
+            lastPlaybackPositionMs
+        }
+        val positionJumpMs = abs(clampedPositionMs - expectedPositionMs)
+        if (isStateTransition || positionJumpMs > POSITION_JUMP_THRESHOLD_MS) {
+            lastPlaybackIsPlaying = state.isPlaying
+            lastPlaybackPositionMs = clampedPositionMs
+            lastPlaybackRealtimeMs = nowElapsedMs
+            updatePlaybackState(session, state)
+        }
+
+        val notificationKey = NotificationKey.from(state)
+        if (notificationKey != lastNotificationKey) {
+            lastNotificationKey = notificationKey
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            manager?.notify(NOTIFICATION_ID, buildNotification(session, state))
+        }
+    }
+
+    private fun updateMediaMetadata(session: MediaSession, state: WebPlayerUiState) {
         val metadataBuilder = MediaMetadata.Builder()
             .putString(
                 MediaMetadata.METADATA_KEY_TITLE,
@@ -140,7 +184,9 @@ class WebPlayerForegroundService : LifecycleService() {
             metadataBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, state.durationMs)
         }
         session.setMetadata(metadataBuilder.build())
+    }
 
+    private fun updatePlaybackState(session: MediaSession, state: WebPlayerUiState) {
         val playbackStateValue = if (state.isPlaying) {
             PlaybackState.STATE_PLAYING
         } else {
@@ -280,6 +326,44 @@ class WebPlayerForegroundService : LifecycleService() {
         )
     }
 
+    private data class NotificationKey(
+        val title: String,
+        val artist: String,
+        val adMuted: Boolean,
+        val repeatEnabled: Boolean,
+        val repeatCurrentPlayIndex: Int,
+        val repeatTargetCount: Int,
+        val isPlaying: Boolean,
+    ) {
+        companion object {
+            fun from(state: WebPlayerUiState) = NotificationKey(
+                title = state.title,
+                artist = state.artist,
+                adMuted = state.adMuted,
+                repeatEnabled = state.repeatEnabled,
+                repeatCurrentPlayIndex = state.repeatCurrentPlayIndex,
+                repeatTargetCount = state.repeatTargetCount,
+                isPlaying = state.isPlaying,
+            )
+        }
+    }
+
+    private data class MediaMetadataKey(
+        val title: String,
+        val artist: String,
+        val album: String,
+        val durationMs: Long,
+    ) {
+        companion object {
+            fun from(state: WebPlayerUiState) = MediaMetadataKey(
+                title = state.title,
+                artist = state.artist,
+                album = state.album,
+                durationMs = state.durationMs,
+            )
+        }
+    }
+
     companion object {
         const val CHANNEL_ID = "scify_web_player_media"
         const val NOTIFICATION_ID = 1002
@@ -290,6 +374,7 @@ class WebPlayerForegroundService : LifecycleService() {
         const val ACTION_STOP = "io.github.ardiw1123.scify.action.WEB_PLAYER_STOP"
 
         private const val MEDIA_SESSION_TAG = "ScifyWebPlayer"
+        private const val POSITION_JUMP_THRESHOLD_MS = 3_000L
         private const val REQUEST_CODE_OPEN_APP = 200
         private const val REQUEST_CODE_PREVIOUS = 201
         private const val REQUEST_CODE_PLAY_PAUSE = 202

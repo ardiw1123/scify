@@ -56,6 +56,7 @@ class WebPlayerController(
     private val repeatStateMachine = TrackRepeatStateMachine()
 
     private var geckoRuntime: GeckoRuntime? = null
+    @Volatile
     private var geckoSession: GeckoSession? = null
     private var registeredExtension: WebExtension? = null
     private var attachedViewRef: WeakReference<GeckoView>? = null
@@ -521,7 +522,7 @@ class WebPlayerController(
 
         runOnMainThread {
             runCatching { portToDisconnect?.disconnect() }
-            if (synchronized(stateLock) { sessionGeneration != capturedGeneration }) {
+            if (synchronized(stateLock) { sessionActive || sessionGeneration != capturedGeneration }) {
                 return@runOnMainThread
             }
             activeMediaSession?.stop()
@@ -536,7 +537,7 @@ class WebPlayerController(
             session?.stop()
             session?.close()
             synchronized(stateLock) {
-                if (sessionGeneration == capturedGeneration) {
+                if (!sessionActive && sessionGeneration == capturedGeneration) {
                     _uiState.value = _uiState.value.copy(
                         initialized = false,
                         repeatTargetCount = repeatTarget,
@@ -553,12 +554,13 @@ class WebPlayerController(
             return
         }
         runOnMainThread {
-            val existing = geckoSession
+            val existing = geckoSession?.takeIf { it.isOpen }
             if (existing == null) {
                 initOnMainThread(initialUrl = url)
             } else {
                 synchronized(stateLock) {
                     sessionActive = true
+                    sessionGeneration += 1L
                     _uiState.value = _uiState.value.copy(
                         pageUrl = url,
                         errorMessage = null,
@@ -572,9 +574,10 @@ class WebPlayerController(
 
     private fun initOnMainThread(initialUrl: String): GeckoSession {
         val runtime = ensureRuntime()
-        geckoSession?.let { existing ->
+        geckoSession?.takeIf { it.isOpen }?.let { existing ->
             synchronized(stateLock) {
                 sessionActive = true
+                sessionGeneration += 1L
                 _uiState.value = _uiState.value.copy(initialized = true)
             }
             syncAutoMuteToCoordinator()
@@ -598,6 +601,7 @@ class WebPlayerController(
 
         synchronized(stateLock) {
             sessionActive = true
+            sessionGeneration += 1L
             _uiState.value = _uiState.value.copy(
                 initialized = true,
                 pageUrl = initialUrl,
@@ -768,16 +772,27 @@ class WebPlayerController(
     }
 
     private fun maybeStartForegroundService() {
-        val shouldStart = synchronized(stateLock) {
-            sessionActive && !serviceStarted
+        val capturedGeneration = synchronized(stateLock) {
+            if (!sessionActive || serviceStarted) {
+                return
+            }
+            sessionGeneration
         }
-        if (!shouldStart) {
+        if (!onStartOrSyncService(appContext)) {
             return
         }
-        if (onStartOrSyncService(appContext)) {
-            synchronized(stateLock) {
+        val shouldCancelStaleStart = synchronized(stateLock) {
+            if (sessionActive && sessionGeneration == capturedGeneration) {
                 serviceStarted = true
+                false
+            } else if (!sessionActive) {
+                true
+            } else {
+                !serviceStarted
             }
+        }
+        if (shouldCancelStaleStart) {
+            onStopService(appContext)
         }
     }
 
