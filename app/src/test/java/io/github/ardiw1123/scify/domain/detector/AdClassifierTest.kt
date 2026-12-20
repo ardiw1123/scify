@@ -90,6 +90,26 @@ class AdClassifierTest {
     }
 
     @Test
+    fun webPlayerAdMediaIdClassifiesAsSpotifyAdMediaId() {
+        val result = AdClassifier.classify(
+            signal = signal(
+                title = "Advertisement",
+                artist = null,
+                album = null,
+                mediaId = "spotify:ad:web",
+                durationMs = 30_000L,
+                isPlaying = true,
+                source = SignalSource.WebPlayer,
+            ),
+            previous = PlaybackClassification.TrackPlaying,
+            patterns = emptyList(),
+        )
+
+        assertEquals(PlaybackClassification.AdPlaying, result.classification)
+        assertEquals(AdMatchReason.SpotifyAdMediaId, result.reason)
+    }
+
+    @Test
     fun builtInTitleMarkersMatchWhenArtistAndAlbumAreBlankOrSpotify() {
         val markers = listOf("Advertisement", "Spotify", "iklan", "  Spotify Free ", "SPONSORED")
 
