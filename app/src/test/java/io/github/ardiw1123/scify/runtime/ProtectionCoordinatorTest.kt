@@ -903,4 +903,68 @@ class ProtectionCoordinatorTest {
         runCurrent()
         assertEquals(1, harness.volumeController.restoreCalls)
     }
+
+    @Test
+    fun switchingToWebPlayerCancelsStaleBroadcastTrackBoundaryCheck() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.volumeController.mediaAudioActive = true
+
+        val baseTime = harness.clock.nowMs
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = baseTime,
+                source = SignalSource.BroadcastFallback,
+                title = "Ending Native Song",
+                artist = "Band",
+            ).copy(
+                durationMs = 10_000L,
+                playbackPositionMs = 8_000L,
+                timeSentMs = baseTime,
+            ),
+        )
+        runCurrent()
+        assertEquals(0, harness.volumeController.muteCalls)
+
+        val webStartTime = baseTime + 500L
+        harness.clock.nowMs = webStartTime
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = webStartTime,
+                source = SignalSource.WebPlayer,
+                title = "Web Song",
+                artist = "Web Artist",
+            ),
+        )
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = webStartTime + 200L,
+                source = SignalSource.BroadcastFallback,
+                title = "Ending Native Song",
+                artist = "Band",
+            ).copy(
+                durationMs = 10_000L,
+                playbackPositionMs = 8_700L,
+                timeSentMs = webStartTime + 200L,
+                isPlaying = false,
+            ),
+        )
+        runCurrent()
+
+        // Advance past the original track boundary and WebPlayer priority window.
+        harness.clock.nowMs = baseTime + 10_000L
+        advanceTimeBy(10_000L)
+        runCurrent()
+
+        assertEquals(0, harness.volumeController.muteCalls)
+        assertFalse(harness.volumeController.muted)
+        assertEquals(ProtectionState.Active, harness.coordinator.uiState.value.protectionState)
+        assertEquals(
+            PlaybackClassification.TrackPlaying,
+            harness.coordinator.uiState.value.classification,
+        )
+    }
 }

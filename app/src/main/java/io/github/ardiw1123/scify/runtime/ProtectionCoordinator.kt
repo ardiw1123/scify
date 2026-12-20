@@ -260,6 +260,7 @@ class ProtectionCoordinator(
                 }
                 if (signal.isPlaying) {
                     lastWebPlayerActiveSignalMs = signal.timestampMs
+                    cancelBoundaryJobsLocked()
                 }
                 val isAlreadyMuted = volumeController.isCurrentlyMuted(currentSettings.bluetoothCompatMode)
                 val output = webPlayerStateMachine.onPlaybackSignal(
@@ -278,11 +279,7 @@ class ProtectionCoordinator(
             if (signal.source == SignalSource.MediaSession) {
                 lastMediaSessionSignalMs = signal.timestampMs
             } else if (signal.source == SignalSource.BroadcastFallback) {
-                val webPlayerRecentlyActive =
-                    webPlayerStateMachine.snapshot.protectionState == ProtectionState.Active &&
-                        webPlayerStateMachine.snapshot.lastSignal?.isPlaying == true &&
-                        signal.timestampMs - lastWebPlayerActiveSignalMs <= WEB_PLAYER_PRIORITY_WINDOW_MS
-                if (webPlayerRecentlyActive) {
+                if (isWebPlayerRecentlyActiveLocked(signal.timestampMs)) {
                     return
                 }
                 if (signal.timestampMs - lastMediaSessionSignalMs <= MEDIA_SESSION_PRIORITY_WINDOW_MS) {
@@ -511,6 +508,12 @@ class ProtectionCoordinator(
         webPlayerDebounceJob = null
     }
 
+    private fun isWebPlayerRecentlyActiveLocked(timestampMs: Long): Boolean {
+        return webPlayerStateMachine.snapshot.protectionState == ProtectionState.Active &&
+            webPlayerStateMachine.snapshot.lastSignal?.isPlaying == true &&
+            timestampMs - lastWebPlayerActiveSignalMs <= WEB_PLAYER_PRIORITY_WINDOW_MS
+    }
+
     private fun cancelBoundaryJobsLocked() {
         trackEndJob?.cancel()
         trackEndJob = null
@@ -578,7 +581,8 @@ class ProtectionCoordinator(
                     if (
                         snapshot.protectionState != ProtectionState.Active ||
                         snapshot.classification == PlaybackClassification.AdPlaying ||
-                        snapshot.lastSignal?.timestampMs != expectedSignalTimestampMs
+                        snapshot.lastSignal?.timestampMs != expectedSignalTimestampMs ||
+                        isWebPlayerRecentlyActiveLocked(clock.nowEpochMs())
                     ) {
                         shouldReturn = true
                         return@synchronized
