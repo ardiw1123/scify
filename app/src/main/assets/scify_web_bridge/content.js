@@ -216,11 +216,13 @@
       if (progressEl) {
         const maxVal = Number(progressEl.getAttribute("aria-valuemax") || progressEl.max || 0);
         const nowVal = Number(progressEl.getAttribute("aria-valuenow") || progressEl.value || 0);
+        const isMillis = maxVal > 10000;
+        const unitMultiplier = isMillis ? 1 : 1000;
         if (Number.isFinite(maxVal) && maxVal > 0) {
-          durationMs = Math.round(maxVal > 10_000 ? maxVal : maxVal * 1000);
+          durationMs = Math.round(maxVal * unitMultiplier);
         }
         if (positionMs === 0 && Number.isFinite(nowVal) && nowVal > 0) {
-          positionMs = Math.round(nowVal > 10_000 ? nowVal : nowVal * 1000);
+          positionMs = Math.round(nowVal * unitMultiplier);
         }
       }
     }
@@ -231,9 +233,33 @@
     };
   }
 
+  function isVisibleAdSlot(el) {
+    if (!el) {
+      return false;
+    }
+    const style = window.getComputedStyle ? window.getComputedStyle(el) : el.style;
+    if (style && (style.display === "none" || style.visibility === "hidden")) {
+      return false;
+    }
+    if (el.style && (el.style.display === "none" || el.style.visibility === "hidden")) {
+      return false;
+    }
+    const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+    const hasLayout = el.offsetParent !== null || (rect !== null && rect.width > 0 && rect.height > 0);
+    if (!hasLayout) {
+      return false;
+    }
+    const hasText = Boolean((el.textContent || "").trim());
+    const hasChildContent = Boolean(el.querySelector && el.querySelector("img, video, iframe, svg, a, button"));
+    return hasText || hasChildContent;
+  }
+
   function detectAd(title, artist) {
-    if (document.querySelector('[data-testid="ad-slot"]') !== null) {
-      return true;
+    const adSlots = document.querySelectorAll('[data-testid="ad-slot"]');
+    for (const adSlot of adSlots) {
+      if (isVisibleAdSlot(adSlot)) {
+        return true;
+      }
     }
     if (document.querySelector('[data-scify-ad="true"]') !== null) {
       return true;

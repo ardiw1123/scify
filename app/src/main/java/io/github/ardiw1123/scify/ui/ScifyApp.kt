@@ -88,8 +88,15 @@ fun ScifyApp(
                 val updated = container.permissionChecker.checkStatus()
                 permissionStatus = updated
                 if (!updated.allRequiredGranted) {
-                    if (container.protectionCoordinator.uiState.value.protectionState != ProtectionState.Stopped) {
+                    val webPlayerInitialized = container.webPlayerController.uiState.value.initialized
+                    if (container.protectionCoordinator.uiState.value.protectionState != ProtectionState.Stopped ||
+                        container.protectionCoordinator.webPlayerProtectionState.value.autoMuteEnabled ||
+                        webPlayerInitialized
+                    ) {
                         container.protectionCoordinator.onPermissionRevoked()
+                    }
+                    if (webPlayerInitialized) {
+                        container.webPlayerController.stopSession()
                     }
                 }
             }

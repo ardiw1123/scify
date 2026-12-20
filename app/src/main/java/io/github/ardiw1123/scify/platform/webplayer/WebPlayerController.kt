@@ -351,11 +351,15 @@ class WebPlayerController(
         }
         scope.launch {
             protectionCoordinator.webPlayerProtectionState.collect { protectionState ->
-                synchronized(stateLock) {
+                val shouldStopForRevocation = synchronized(stateLock) {
                     _uiState.value = _uiState.value.copy(
                         adMuted = protectionState.managedMuteActive,
                         manualOverrideActive = protectionState.manualOverrideActive,
                     )
+                    sessionActive
+                } && !permissionChecker.checkStatus().allRequiredGranted
+                if (shouldStopForRevocation) {
+                    stopSession()
                 }
             }
         }
@@ -434,7 +438,13 @@ class WebPlayerController(
 
     fun reload() {
         runOnMainThread {
-            geckoSession?.reload()
+            val session = geckoSession
+            val active = synchronized(stateLock) { sessionActive }
+            if (session == null || !active || !session.isOpen) {
+                initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+            } else {
+                session.reload()
+            }
         }
     }
 
@@ -777,6 +787,10 @@ class WebPlayerController(
                 return
             }
             sessionGeneration
+        }
+        if (!permissionChecker.checkStatus().allRequiredGranted) {
+            stopSession()
+            return
         }
         if (!onStartOrSyncService(appContext)) {
             return

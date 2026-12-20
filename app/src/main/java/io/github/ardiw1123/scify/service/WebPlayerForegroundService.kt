@@ -71,6 +71,13 @@ class WebPlayerForegroundService : LifecycleService() {
         val session = mediaSession ?: createMediaSession(controller).also { mediaSession = it }
         startForegroundInternal(buildNotification(session, controller.uiState.value))
 
+        if (intent?.action == null && !controller.uiState.value.initialized) {
+            stopping = true
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> controller.playPause()
             ACTION_PREVIOUS -> controller.skipPrevious()
@@ -81,7 +88,7 @@ class WebPlayerForegroundService : LifecycleService() {
             }
         }
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

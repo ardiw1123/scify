@@ -192,6 +192,12 @@ class TrackRepeatStateMachine(
                 playback.repeatMode != WebRepeatMode.Track
             ) {
                 commands += TrackRepeatCommand.SetWebRepeatMode(WebRepeatMode.Track)
+            } else if (
+                playback.repeatControlAvailable &&
+                currentPlayIndex >= snapshot.targetCount &&
+                playback.repeatMode == WebRepeatMode.Track
+            ) {
+                commands += TrackRepeatCommand.SetWebRepeatMode(WebRepeatMode.Off)
             }
         }
 

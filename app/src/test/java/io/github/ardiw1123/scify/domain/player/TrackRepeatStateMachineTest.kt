@@ -266,4 +266,38 @@ class TrackRepeatStateMachineTest {
             disabled.commands,
         )
     }
+
+    @Test
+    fun finalPlaySelfHealsWebRepeatOffIfStillTrackMode() {
+        val machine = TrackRepeatStateMachine(initialTargetCount = 2)
+        machine.setRepeatEnabled(true)
+
+        machine.onPlaybackSnapshot(trackSnapshot(positionMs = 0L))
+        machine.onPlaybackSnapshot(trackSnapshot(positionMs = 178_000L, repeatMode = WebRepeatMode.Track))
+
+        val finalPlayWrap = machine.onPlaybackSnapshot(
+            trackSnapshot(positionMs = 500L, repeatMode = WebRepeatMode.Track),
+        )
+        assertEquals(2, finalPlayWrap.snapshot.currentPlayIndex)
+        assertEquals(
+            listOf(TrackRepeatCommand.SetWebRepeatMode(WebRepeatMode.Off)),
+            finalPlayWrap.commands,
+        )
+
+        val stillTrackMode = machine.onPlaybackSnapshot(
+            trackSnapshot(positionMs = 1_500L, repeatMode = WebRepeatMode.Track),
+        )
+        assertEquals(2, stillTrackMode.snapshot.currentPlayIndex)
+        assertTrue(stillTrackMode.snapshot.repeatEnabled)
+        assertEquals(
+            listOf(TrackRepeatCommand.SetWebRepeatMode(WebRepeatMode.Off)),
+            stillTrackMode.commands,
+        )
+
+        val settledOff = machine.onPlaybackSnapshot(
+            trackSnapshot(positionMs = 2_500L, repeatMode = WebRepeatMode.Off),
+        )
+        assertEquals(2, settledOff.snapshot.currentPlayIndex)
+        assertTrue(settledOff.commands.isEmpty())
+    }
 }
