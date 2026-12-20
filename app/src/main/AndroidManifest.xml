@@ -46,6 +46,11 @@
         </service>
 
         <service
+            android:name=".service.WebPlayerForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
             android:name=".service.ScifyTileService"
             android:exported="true"
             android:icon="@drawable/ic_stat_scify"
