@@ -4,6 +4,7 @@ enum class SignalSource {
     MediaSession,
     BroadcastFallback,
     Simulated,
+    WebPlayer,
 }
 
 data class PlaybackSignal(

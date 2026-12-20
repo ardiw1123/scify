@@ -7,6 +7,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import io.github.ardiw1123.scify.domain.model.CustomAdPattern
 import io.github.ardiw1123.scify.domain.model.DetectionSettings
+import io.github.ardiw1123.scify.domain.model.TrackRepeatSnapshot
 import kotlinx.coroutines.flow.Flow
 
 class SettingsRepository(
@@ -87,6 +88,22 @@ class SettingsRepository(
             current.copy(
                 customAdPatterns = current.customAdPatterns.filterNot { it.id == id },
             )
+        }
+    }
+
+    suspend fun setDefaultRepeatCount(count: Int) {
+        val clamped = count.coerceIn(
+            TrackRepeatSnapshot.MIN_REPEAT_COUNT,
+            TrackRepeatSnapshot.MAX_REPEAT_COUNT,
+        )
+        dataStore.updateData { current ->
+            current.copy(defaultRepeatCount = clamped)
+        }
+    }
+
+    suspend fun setWebPlayerAutoMuteEnabled(enabled: Boolean) {
+        dataStore.updateData { current ->
+            current.copy(webPlayerAutoMuteEnabled = enabled)
         }
     }
 
