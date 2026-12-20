@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ardiw1123.scify.MainActivity
 import io.github.ardiw1123.scify.ScifyApplication
 import io.github.ardiw1123.scify.di.ScifyAppContainer
+import io.github.ardiw1123.scify.domain.model.DiagnosticAction
 import io.github.ardiw1123.scify.domain.model.SignalSource
 import io.github.ardiw1123.scify.service.ScifyForegroundService
 import io.github.ardiw1123.scify.service.WebPlayerForegroundService
@@ -30,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -295,12 +297,14 @@ class WebPlayerE2ETest {
             restoredInTime && restoreLatencyMs <= 2_000L,
         )
         assertTrue(
-            "ActivityRepository did not record a new SignalSource.WebPlayer diagnostic entry",
+            "ActivityRepository did not record new SignalSource.WebPlayer Muted and Restored diagnostic entries",
             E2ETestHelpers.waitUntil(timeoutMs = 3_000L, pollIntervalMs = 50L) {
                 runBlocking {
-                    container.activityRepository.diagnostics.first().any { entry ->
+                    val newWebPlayerEntries = container.activityRepository.diagnostics.first().filter { entry ->
                         entry.id !in initialDiagnosticIds && entry.source == SignalSource.WebPlayer
                     }
+                    newWebPlayerEntries.any { it.action == DiagnosticAction.Muted } &&
+                        newWebPlayerEntries.any { it.action == DiagnosticAction.Restored }
                 }
             },
         )
@@ -435,57 +439,63 @@ class WebPlayerE2ETest {
         }
 
         private fun handleClient(socket: Socket) {
-            socket.use { client ->
-                client.soTimeout = 5_000
-                val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
-                val requestLine = reader.readLine() ?: return
-                while (true) {
-                    val headerLine = reader.readLine() ?: break
-                    if (headerLine.isEmpty()) break
-                }
-
-                val parts = requestLine.split(' ')
-                if (parts.size < 2) {
-                    writeResponse(client, "400 Bad Request", "text/plain; charset=utf-8", "Bad request")
-                    return
-                }
-                val rawTarget = parts[1]
-                val queryIndex = rawTarget.indexOf('?')
-                val path = if (queryIndex >= 0) rawTarget.substring(0, queryIndex) else rawTarget
-                val query = if (queryIndex >= 0) rawTarget.substring(queryIndex + 1) else ""
-
-                when (path) {
-                    "/", "/$MOCK_PLAYER_PATH" -> {
-                        writeResponse(client, "200 OK", "text/html; charset=utf-8", fixtureHtml)
+            try {
+                socket.use { client ->
+                    client.soTimeout = 5_000
+                    val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
+                    val requestLine = reader.readLine() ?: return
+                    while (true) {
+                        val headerLine = reader.readLine() ?: break
+                        if (headerLine.isEmpty()) break
                     }
-                    "/cmd" -> {
-                        val nextCmd = try {
-                            commands.poll(LONG_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                        } catch (_: InterruptedException) {
-                            null
+
+                    val parts = requestLine.split(' ')
+                    if (parts.size < 2) {
+                        writeResponse(client, "400 Bad Request", "text/plain; charset=utf-8", "Bad request")
+                        return
+                    }
+                    val rawTarget = parts[1]
+                    val queryIndex = rawTarget.indexOf('?')
+                    val path = if (queryIndex >= 0) rawTarget.substring(0, queryIndex) else rawTarget
+                    val query = if (queryIndex >= 0) rawTarget.substring(queryIndex + 1) else ""
+
+                    when (path) {
+                        "/", "/$MOCK_PLAYER_PATH" -> {
+                            writeResponse(client, "200 OK", "text/html; charset=utf-8", fixtureHtml)
                         }
-                        if (nextCmd != null) {
-                            writeResponse(
-                                client,
-                                "200 OK",
-                                "application/json; charset=utf-8",
-                                """{"cmd":"$nextCmd"}""",
-                            )
-                        } else {
+                        "/cmd" -> {
+                            val nextCmd = try {
+                                commands.poll(LONG_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                            } catch (_: InterruptedException) {
+                                null
+                            }
+                            if (nextCmd != null) {
+                                writeResponse(
+                                    client,
+                                    "200 OK",
+                                    "application/json; charset=utf-8",
+                                    """{"cmd":"$nextCmd"}""",
+                                )
+                            } else {
+                                writeNoContent(client)
+                            }
+                        }
+                        "/report" -> {
+                            updateStateFromQuery(query)
                             writeNoContent(client)
                         }
-                    }
-                    "/report" -> {
-                        updateStateFromQuery(query)
-                        writeNoContent(client)
-                    }
-                    "/favicon.ico" -> {
-                        writeNoContent(client)
-                    }
-                    else -> {
-                        writeResponse(client, "404 Not Found", "text/plain; charset=utf-8", "Not found")
+                        "/favicon.ico" -> {
+                            writeNoContent(client)
+                        }
+                        else -> {
+                            writeResponse(client, "404 Not Found", "text/plain; charset=utf-8", "Not found")
+                        }
                     }
                 }
+            } catch (_: IOException) {
+                // Ignore TCP resets or broken pipes when GeckoSession closes mid-request.
+            } finally {
+                runCatching { socket.close() }
             }
         }
 
