@@ -100,6 +100,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -145,6 +154,7 @@ dependencies {
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mozilla.geckoview)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
