@@ -27,6 +27,7 @@
     <string name="action_close">Tutup</string>
 
     <string name="nav_home">Beranda</string>
+    <string name="nav_player">Pemutar</string>
     <string name="nav_activity">Aktivitas</string>
     <string name="nav_settings">Pengaturan</string>
 
@@ -56,7 +57,7 @@
     <!-- Onboarding / Permission Gate -->
     <string name="onboarding_title">Pengaturan &amp; Izin</string>
     <string name="onboarding_subtitle">Lengkapi izin yang diperlukan dan pengaturan siaran Spotify agar Scify dapat membisukan iklan secara otomatis.</string>
-    <string name="onboarding_offline_note">100% lokal di perangkat Anda. Tanpa izin internet, tanpa akun, dan tanpa izin akses notifikasi.</string>
+    <string name="onboarding_offline_note">Mode Beranda berjalan lokal di perangkat tanpa izin akses notifikasi atau akun di dalam Scify. Tab Pemutar menggunakan internet untuk memuat open.spotify.com.</string>
     <string name="onboarding_badge_required">Wajib</string>
     <string name="onboarding_badge_recommended">Disarankan</string>
     <string name="onboarding_status_granted">Diizinkan</string>
@@ -182,4 +183,27 @@
 
     <string name="settings_about_section">Tentang Scify</string>
     <string name="settings_version_format">Versi %1$s</string>
+
+    <!-- Web Player Screen & Foreground Service -->
+    <string name="player_title">Scify Player</string>
+    <string name="player_automute_on">Auto-Bisu ON</string>
+    <string name="player_automute_off">Auto-Bisu OFF</string>
+    <string name="player_ad_muted">Iklan Dibisukan</string>
+    <string name="player_shuffle_on">Shuffle: ON</string>
+    <string name="player_shuffle_off">Shuffle: OFF</string>
+    <string name="player_repeat_on">Ulangi: ON</string>
+    <string name="player_repeat_off">Ulangi: OFF</string>
+    <string name="player_repeat_progress_format">%1$d/%2$d</string>
+    <string name="player_repeat_dec_cd">Kurangi hitungan ulangi</string>
+    <string name="player_repeat_inc_cd">Tambah hitungan ulangi</string>
+    <string name="player_reload_cd">Muat ulang pemutar</string>
+    <string name="player_login_hint">Masuk ke Spotify dan buka lagu atau playlist untuk mengaktifkan kontrol Shuffle dan Ulangi.</string>
+
+    <string name="web_player_channel_name">Pemutaran Web Player</string>
+    <string name="web_player_channel_description">Mengendalikan pemutaran latar belakang dan menampilkan status pembisuan iklan untuk tab Pemutar Scify.</string>
+    <string name="web_player_fgs_title_idle">Scify Player</string>
+    <string name="web_player_fgs_body_ad_muted">Iklan dibisukan oleh Scify</string>
+    <string name="web_player_fgs_body_repeat_format">Ulangi %1$d/%2$d</string>
+    <string name="web_player_fgs_body_playing">Memutar di Scify Player</string>
+    <string name="web_player_fgs_body_paused">Dijeda</string>
 </resources>

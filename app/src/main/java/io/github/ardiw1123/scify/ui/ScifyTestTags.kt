@@ -8,8 +8,20 @@ object ScifyTestTags {
     const val PERM_SPOTIFY_BROADCAST_BTN = "perm_spotify_broadcast_btn"
 
     const val NAV_HOME = "nav_home"
+    const val NAV_PLAYER = "nav_player"
     const val NAV_ACTIVITY = "nav_activity"
     const val NAV_SETTINGS = "nav_settings"
+
+    const val PLAYER_SCREEN = "player_screen"
+    const val PLAYER_AUTOMUTE_BTN = "player_automute_btn"
+    const val PLAYER_SHUFFLE_BTN = "player_shuffle_btn"
+    const val PLAYER_REPEAT_BTN = "player_repeat_btn"
+    const val PLAYER_REPEAT_DECREMENT_BTN = "player_repeat_decrement_btn"
+    const val PLAYER_REPEAT_INCREMENT_BTN = "player_repeat_increment_btn"
+    const val PLAYER_REPEAT_PROGRESS = "player_repeat_progress"
+    const val PLAYER_RELOAD_BTN = "player_reload_btn"
+    const val PLAYER_LOGIN_HINT = "player_login_hint"
+    const val PLAYER_GECKOVIEW = "player_geckoview"
 
     const val HOME_SCREEN = "home_screen"
     const val HOME_HERO_CARD = "home_hero_card"

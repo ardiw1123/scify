@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -48,12 +49,14 @@ import io.github.ardiw1123.scify.domain.model.ProtectionState
 import io.github.ardiw1123.scify.ui.activity.ActivityScreen
 import io.github.ardiw1123.scify.ui.home.HomeScreen
 import io.github.ardiw1123.scify.ui.onboarding.OnboardingScreen
+import io.github.ardiw1123.scify.ui.player.PlayerScreen
 import io.github.ardiw1123.scify.ui.settings.SettingsScreen
 import io.github.ardiw1123.scify.ui.theme.ScifyTheme
 import kotlinx.coroutines.launch
 
 private enum class ScifyTab {
     Home,
+    Player,
     Activity,
     Settings,
 }
@@ -164,6 +167,11 @@ fun ScifyApp(
                         modifier = contentModifier,
                     )
 
+                    ScifyTab.Player -> PlayerScreen(
+                        container = container,
+                        modifier = contentModifier,
+                    )
+
                     ScifyTab.Activity -> ActivityScreen(
                         container = container,
                         modifier = contentModifier,
@@ -221,10 +229,37 @@ private fun ScifyBottomNavigationBar(
                     Text(
                         text = stringResource(R.string.nav_home),
                         style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = itemColors,
                 modifier = Modifier.testTag(ScifyTestTags.NAV_HOME),
+            )
+
+            NavigationBarItem(
+                selected = currentTab == ScifyTab.Player,
+                onClick = { onSelectTab(ScifyTab.Player) },
+                icon = {
+                    val tint = if (currentTab == ScifyTab.Player) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    NavTabIcon(tab = ScifyTab.Player, tint = tint)
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.nav_player),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                colors = itemColors,
+                modifier = Modifier.testTag(ScifyTestTags.NAV_PLAYER),
             )
 
             NavigationBarItem(
@@ -242,6 +277,9 @@ private fun ScifyBottomNavigationBar(
                     Text(
                         text = stringResource(R.string.nav_activity),
                         style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = itemColors,
@@ -263,6 +301,9 @@ private fun ScifyBottomNavigationBar(
                     Text(
                         text = stringResource(R.string.nav_settings),
                         style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = itemColors,
@@ -309,6 +350,23 @@ private fun NavTabIcon(
                     strokeWidth = strokeWidth,
                     cap = StrokeCap.Round,
                 )
+            }
+
+            ScifyTab.Player -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.12f, h * 0.14f),
+                    size = Size(w * 0.76f, h * 0.72f),
+                    cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
+                    style = stroke,
+                )
+                val playTriangle = Path().apply {
+                    moveTo(w * 0.40f, h * 0.34f)
+                    lineTo(w * 0.68f, h * 0.50f)
+                    lineTo(w * 0.40f, h * 0.66f)
+                    close()
+                }
+                drawPath(path = playTriangle, color = tint)
             }
 
             ScifyTab.Activity -> {
