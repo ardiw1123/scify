@@ -44,6 +44,14 @@ data class ProtectionUiState(
     val permissionRevokedError: Boolean = false,
 )
 
+data class WebPlayerProtectionUiState(
+    val autoMuteEnabled: Boolean = false,
+    val classification: PlaybackClassification = PlaybackClassification.Idle,
+    val managedMuteActive: Boolean = false,
+    val manualOverrideActive: Boolean = false,
+    val lastReason: AdMatchReason = AdMatchReason.PlaybackInactive,
+)
+
 class ProtectionCoordinator(
     private val scope: CoroutineScope,
     private val clock: Clock,
@@ -54,12 +62,15 @@ class ProtectionCoordinator(
     private val permissionChecker: PermissionChecker,
     private val onProtectionStateSideEffect: (ProtectionState, ProtectionUiState) -> Unit = { _, _ -> },
     private val stateMachine: AdDetectorStateMachine = AdDetectorStateMachine(),
+    private val webPlayerStateMachine: AdDetectorStateMachine = AdDetectorStateMachine(),
 ) {
     private val stateLock = Any()
     private var debounceJob: Job? = null
+    private var webPlayerDebounceJob: Job? = null
     private var trackEndJob: Job? = null
     private var boundarySilenceJob: Job? = null
     private var lastMediaSessionSignalMs: Long = Long.MIN_VALUE / 4
+    private var lastWebPlayerActiveSignalMs: Long = Long.MIN_VALUE / 4
 
     private val latestSettings: StateFlow<ScifySettings> = settingsRepository.settings.stateIn(
         scope = scope,
@@ -71,6 +82,10 @@ class ProtectionCoordinator(
 
     private val _uiState = MutableStateFlow(ProtectionUiState())
     val uiState: StateFlow<ProtectionUiState> = _uiState.asStateFlow()
+
+    private val _webPlayerProtectionState = MutableStateFlow(WebPlayerProtectionUiState())
+    val webPlayerProtectionState: StateFlow<WebPlayerProtectionUiState> =
+        _webPlayerProtectionState.asStateFlow()
 
     fun currentDetectionSettings(): DetectionSettings = latestSettings.value.toDetectionSettings()
 
@@ -200,6 +215,24 @@ class ProtectionCoordinator(
         onProtectionStateSideEffect(updatedState.protectionState, updatedState)
     }
 
+    fun setWebPlayerAutoMuteActive(active: Boolean) {
+        val currentSettings = latestSettings.value.toDetectionSettings()
+        val targetState = if (active) ProtectionState.Active else ProtectionState.Stopped
+        synchronized(stateLock) {
+            if (!active) {
+                cancelWebPlayerDebounceLocked()
+                lastWebPlayerActiveSignalMs = Long.MIN_VALUE / 4
+            }
+            val output = webPlayerStateMachine.onProtectionStateChanged(
+                newState = targetState,
+                settings = currentSettings,
+                timestampMs = clock.nowEpochMs(),
+            )
+            executeCommandsLocked(output.commands, isWebPlayer = true)
+            _webPlayerProtectionState.value = buildWebPlayerUiState(output.snapshot)
+        }
+    }
+
     fun toggleEmergencyMute() {
         val useBtCompat = latestSettings.value.bluetoothCompatMode
         val updatedState = synchronized(stateLock) {
@@ -221,12 +254,34 @@ class ProtectionCoordinator(
         var sideEffectState: ProtectionUiState? = null
 
         synchronized(stateLock) {
+            if (signal.source == SignalSource.WebPlayer) {
+                if (webPlayerStateMachine.snapshot.protectionState != ProtectionState.Active) {
+                    return
+                }
+                if (signal.isPlaying) {
+                    lastWebPlayerActiveSignalMs = signal.timestampMs
+                    cancelBoundaryJobsLocked()
+                }
+                val isAlreadyMuted = volumeController.isCurrentlyMuted(currentSettings.bluetoothCompatMode)
+                val output = webPlayerStateMachine.onPlaybackSignal(
+                    signal = signal,
+                    settings = currentSettings,
+                    isStreamAlreadyMuted = isAlreadyMuted,
+                )
+                executeCommandsLocked(output.commands, isWebPlayer = true)
+                _webPlayerProtectionState.value = buildWebPlayerUiState(output.snapshot)
+                return
+            }
+
             if (stateMachine.snapshot.protectionState != ProtectionState.Active) {
                 return
             }
             if (signal.source == SignalSource.MediaSession) {
                 lastMediaSessionSignalMs = signal.timestampMs
             } else if (signal.source == SignalSource.BroadcastFallback) {
+                if (isWebPlayerRecentlyActiveLocked(signal.timestampMs)) {
+                    return
+                }
                 if (signal.timestampMs - lastMediaSessionSignalMs <= MEDIA_SESSION_PRIORITY_WINDOW_MS) {
                     return
                 }
@@ -263,6 +318,13 @@ class ProtectionCoordinator(
     fun onManualOverrideDetected() {
         var sideEffectState: ProtectionUiState? = null
         synchronized(stateLock) {
+            if (webPlayerStateMachine.snapshot.managedMuteActive) {
+                val output = webPlayerStateMachine.onManualOverride(clock.nowEpochMs())
+                executeCommandsLocked(output.commands, isWebPlayer = true)
+                _webPlayerProtectionState.value = buildWebPlayerUiState(output.snapshot)
+                return
+            }
+
             val output = stateMachine.onManualOverride(clock.nowEpochMs())
             if (output.commands.isEmpty() && output.snapshot == stateMachine.snapshot &&
                 !_uiState.value.managedMuteActive
@@ -290,18 +352,37 @@ class ProtectionCoordinator(
 
     fun onPermissionRevoked() {
         val currentSettings = latestSettings.value.toDetectionSettings()
+        val nowMs = clock.nowEpochMs()
         val updatedState = synchronized(stateLock) {
             cancelDebounceLocked()
+            cancelWebPlayerDebounceLocked()
             cancelBoundaryJobsLocked()
             lastMediaSessionSignalMs = Long.MIN_VALUE / 4
+            lastWebPlayerActiveSignalMs = Long.MIN_VALUE / 4
             val output = stateMachine.onPermissionRevoked(
                 settings = currentSettings,
-                timestampMs = clock.nowEpochMs(),
+                timestampMs = nowMs,
             )
             val restored = executeCommandsLocked(output.commands)
+
+            var webRestored = false
+            if (
+                webPlayerStateMachine.snapshot.protectionState != ProtectionState.Stopped ||
+                webPlayerStateMachine.snapshot.managedMuteActive
+            ) {
+                val webOutput = webPlayerStateMachine.onPermissionRevoked(
+                    settings = currentSettings,
+                    timestampMs = nowMs,
+                )
+                webRestored = executeCommandsLocked(webOutput.commands, isWebPlayer = true)
+                _webPlayerProtectionState.value = buildWebPlayerUiState(webOutput.snapshot)
+            } else {
+                _webPlayerProtectionState.value = buildWebPlayerUiState(webPlayerStateMachine.snapshot)
+            }
+
             val next = buildUiState(
                 snapshot = output.snapshot,
-                emergencyMuted = if (restored) false else _uiState.value.emergencyMuted,
+                emergencyMuted = if (restored || webRestored) false else _uiState.value.emergencyMuted,
                 permissionRevokedError = true,
             )
             _uiState.value = next
@@ -350,7 +431,27 @@ class ProtectionCoordinator(
         }
     }
 
-    private fun executeCommandsLocked(commands: List<DetectorCommand>): Boolean {
+    private fun onWebPlayerDebounceElapsed() {
+        val currentSettings = latestSettings.value.toDetectionSettings()
+
+        synchronized(stateLock) {
+            webPlayerDebounceJob = null
+            val output = webPlayerStateMachine.onDebounceElapsed(
+                settings = currentSettings,
+                timestampMs = clock.nowEpochMs(),
+            )
+            if (output.commands.isEmpty()) {
+                return
+            }
+            executeCommandsLocked(output.commands, isWebPlayer = true)
+            _webPlayerProtectionState.value = buildWebPlayerUiState(output.snapshot)
+        }
+    }
+
+    private fun executeCommandsLocked(
+        commands: List<DetectorCommand>,
+        isWebPlayer: Boolean = false,
+    ): Boolean {
         var didRestoreAudio = false
         for (command in commands) {
             when (command) {
@@ -362,16 +463,30 @@ class ProtectionCoordinator(
                     didRestoreAudio = true
                 }
                 is DetectorCommand.ScheduleDebounce -> {
-                    cancelDebounceLocked()
-                    debounceJob = scope.launch {
-                        delay(command.delayMs)
-                        if (isActive) {
-                            onDebounceElapsed()
+                    if (isWebPlayer) {
+                        cancelWebPlayerDebounceLocked()
+                        webPlayerDebounceJob = scope.launch {
+                            delay(command.delayMs)
+                            if (isActive) {
+                                onWebPlayerDebounceElapsed()
+                            }
+                        }
+                    } else {
+                        cancelDebounceLocked()
+                        debounceJob = scope.launch {
+                            delay(command.delayMs)
+                            if (isActive) {
+                                onDebounceElapsed()
+                            }
                         }
                     }
                 }
                 is DetectorCommand.CancelDebounce -> {
-                    cancelDebounceLocked()
+                    if (isWebPlayer) {
+                        cancelWebPlayerDebounceLocked()
+                    } else {
+                        cancelDebounceLocked()
+                    }
                 }
                 is DetectorCommand.LogDiagnostic,
                 is DetectorCommand.RecordMutedAd,
@@ -386,6 +501,17 @@ class ProtectionCoordinator(
     private fun cancelDebounceLocked() {
         debounceJob?.cancel()
         debounceJob = null
+    }
+
+    private fun cancelWebPlayerDebounceLocked() {
+        webPlayerDebounceJob?.cancel()
+        webPlayerDebounceJob = null
+    }
+
+    private fun isWebPlayerRecentlyActiveLocked(timestampMs: Long): Boolean {
+        return webPlayerStateMachine.snapshot.protectionState == ProtectionState.Active &&
+            webPlayerStateMachine.snapshot.lastSignal?.isPlaying == true &&
+            timestampMs - lastWebPlayerActiveSignalMs <= WEB_PLAYER_PRIORITY_WINDOW_MS
     }
 
     private fun cancelBoundaryJobsLocked() {
@@ -455,7 +581,8 @@ class ProtectionCoordinator(
                     if (
                         snapshot.protectionState != ProtectionState.Active ||
                         snapshot.classification == PlaybackClassification.AdPlaying ||
-                        snapshot.lastSignal?.timestampMs != expectedSignalTimestampMs
+                        snapshot.lastSignal?.timestampMs != expectedSignalTimestampMs ||
+                        isWebPlayerRecentlyActiveLocked(clock.nowEpochMs())
                     ) {
                         shouldReturn = true
                         return@synchronized
@@ -574,6 +701,16 @@ class ProtectionCoordinator(
         )
     }
 
+    private fun buildWebPlayerUiState(snapshot: DetectorSnapshot): WebPlayerProtectionUiState {
+        return WebPlayerProtectionUiState(
+            autoMuteEnabled = snapshot.protectionState == ProtectionState.Active,
+            classification = snapshot.classification,
+            managedMuteActive = snapshot.managedMuteActive,
+            manualOverrideActive = snapshot.manualOverrideActive,
+            lastReason = snapshot.lastReason,
+        )
+    }
+
     private fun hasNotificationRelevantChange(
         previous: ProtectionUiState,
         next: ProtectionUiState,
@@ -587,6 +724,7 @@ class ProtectionCoordinator(
 
     companion object {
         const val MEDIA_SESSION_PRIORITY_WINDOW_MS = 1500L
+        const val WEB_PLAYER_PRIORITY_WINDOW_MS = 5_000L
         const val TRACK_END_GRACE_MS = 250L
         const val TRACK_END_MIN_DELAY_MS = 250L
         const val STALE_BROADCAST_TOLERANCE_MS = 5_000L

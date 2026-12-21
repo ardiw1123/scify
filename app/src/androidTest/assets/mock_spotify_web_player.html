@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scify Mock Spotify Web Player</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #121212;
+      color: #f5f5f5;
+      margin: 0;
+      padding: 16px;
+    }
+    .panel {
+      background: #1e1e1e;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #2a2a2a;
+      color: #fff;
+      font-size: 14px;
+    }
+    button[aria-checked="true"],
+    button[aria-checked="mixed"] {
+      background: #1db954;
+      color: #000;
+      border-color: #1db954;
+    }
+    #ad-slot[data-scify-ad="true"] {
+      color: #ffb74d;
+      font-weight: bold;
+    }
+    .meta {
+      font-size: 14px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div id="ad-slot" data-scify-ad="false" class="panel">
+    <span id="ad-label">Playback: Track</span>
+  </div>
+
+  <div class="panel meta">
+    <div>Title: <span data-testid="context-item-info-title">Track 1</span></div>
+    <div>Artist: <span data-testid="context-item-info-subtitles">Artist 1</span></div>
+    <div>
+      Position: <span data-testid="playback-position">0:10</span> /
+      <span data-testid="playback-duration">3:00</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <button
+        type="button"
+        data-testid="control-button-shuffle"
+        aria-label="Shuffle"
+        aria-checked="false"
+      >Shuffle: OFF</button>
+      <button
+        type="button"
+        data-testid="control-button-skip-back"
+        aria-label="Previous"
+      >Prev</button>
+      <button
+        type="button"
+        data-testid="control-button-playpause"
+        aria-label="Pause"
+      >Pause</button>
+      <button
+        type="button"
+        data-testid="control-button-skip-forward"
+        aria-label="Next"
+      >Next</button>
+      <button
+        type="button"
+        data-testid="control-button-repeat"
+        aria-label="Repeat"
+        aria-checked="false"
+      >Repeat: OFF</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div>Test harness controls</div>
+    <div class="row">
+      <button type="button" id="btn-seek-near-end">Seek Near End</button>
+      <button type="button" id="btn-finish-track">Finish Track</button>
+      <button type="button" id="btn-wrap-start">Wrap To Start</button>
+      <button type="button" id="btn-toggle-ad">Toggle Ad</button>
+      <button type="button" id="btn-reset">Reset</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const TRACKS = [
+        { title: "Track 1", artist: "Artist 1", durationSec: 180 },
+        { title: "Track 2", artist: "Artist 2", durationSec: 200 },
+      ];
+      const AD_INFO = { title: "Advertisement", artist: "Spotify", durationSec: 30, positionSec: 5 };
+
+      const adSlotEl = document.getElementById("ad-slot");
+      const adLabelEl = document.getElementById("ad-label");
+      const titleEl = document.querySelector('[data-testid="context-item-info-title"]');
+      const artistEl = document.querySelector('[data-testid="context-item-info-subtitles"]');
+      const positionEl = document.querySelector('[data-testid="playback-position"]');
+      const durationEl = document.querySelector('[data-testid="playback-duration"]');
+      const shuffleBtn = document.querySelector('[data-testid="control-button-shuffle"]');
+      const repeatBtn = document.querySelector('[data-testid="control-button-repeat"]');
+      const playPauseBtn = document.querySelector('[data-testid="control-button-playpause"]');
+      const skipForwardBtn = document.querySelector('[data-testid="control-button-skip-forward"]');
+      const skipBackBtn = document.querySelector('[data-testid="control-button-skip-back"]');
+
+      let trackIndex = 0;
+      let positionSec = 10;
+      let isPlaying = true;
+      let shuffleEnabled = false;
+      // Mirrors Spotify Web Player aria-checked values: "false" (off), "true" (context), "mixed" (track).
+      let repeatAriaChecked = "false";
+      let isAd = false;
+      let savedTrackSnapshot = null;
+      let reportSeq = 0;
+
+      function formatTime(totalSec) {
+        const clamped = Math.max(0, Math.floor(totalSec));
+        const minutes = Math.floor(clamped / 60);
+        const seconds = clamped % 60;
+        return `${minutes}:${String(seconds).padStart(2, "0")}`;
+      }
+
+      function currentTrack() {
+        return TRACKS[trackIndex] || TRACKS[0];
+      }
+
+      function render() {
+        const track = currentTrack();
+        adSlotEl.setAttribute("data-scify-ad", isAd ? "true" : "false");
+        adLabelEl.textContent = isAd ? "Playback: Advertisement" : "Playback: Track";
+
+        if (isAd) {
+          titleEl.textContent = AD_INFO.title;
+          artistEl.textContent = AD_INFO.artist;
+          positionEl.textContent = formatTime(AD_INFO.positionSec);
+          durationEl.textContent = formatTime(AD_INFO.durationSec);
+        } else {
+          titleEl.textContent = track.title;
+          artistEl.textContent = track.artist;
+          positionEl.textContent = formatTime(positionSec);
+          durationEl.textContent = formatTime(track.durationSec);
+        }
+
+        shuffleBtn.setAttribute("aria-checked", shuffleEnabled ? "true" : "false");
+        shuffleBtn.textContent = shuffleEnabled ? "Shuffle: ON" : "Shuffle: OFF";
+
+        repeatBtn.setAttribute("aria-checked", repeatAriaChecked);
+        if (repeatAriaChecked === "mixed") {
+          repeatBtn.textContent = "Repeat: TRACK";
+        } else if (repeatAriaChecked === "true") {
+          repeatBtn.textContent = "Repeat: CONTEXT";
+        } else {
+          repeatBtn.textContent = "Repeat: OFF";
+        }
+
+        playPauseBtn.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+        playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+      }
+
+      function reportState() {
+        const params = new URLSearchParams({
+          seq: String(++reportSeq),
+          repeat: repeatAriaChecked,
+          shuffle: String(shuffleEnabled),
+          title: titleEl.textContent || "",
+          artist: artistEl.textContent || "",
+          pos: String(isAd ? AD_INFO.positionSec : positionSec),
+          ad: String(isAd),
+          playing: String(isPlaying),
+          t: String(Date.now()),
+        });
+        fetch(`/report?${params.toString()}`, { cache: "no-store" }).catch(() => {});
+      }
+
+      function updateAndReport() {
+        render();
+        reportState();
+      }
+
+      function advanceToNextTrack() {
+        isAd = false;
+        savedTrackSnapshot = null;
+        trackIndex = (trackIndex + 1) % TRACKS.length;
+        positionSec = 0;
+        updateAndReport();
+      }
+
+      function seekNearEnd() {
+        if (isAd) {
+          return;
+        }
+        const track = currentTrack();
+        positionSec = Math.max(0, track.durationSec - 2);
+        updateAndReport();
+      }
+
+      function wrapToStart() {
+        if (isAd) {
+          return;
+        }
+        positionSec = 0;
+        updateAndReport();
+      }
+
+      function finishTrack() {
+        if (isAd) {
+          return;
+        }
+        if (repeatAriaChecked === "mixed") {
+          wrapToStart();
+        } else {
+          advanceToNextTrack();
+        }
+      }
+
+      function setAdActive(active) {
+        const nextAd = Boolean(active);
+        if (nextAd === isAd) {
+          reportState();
+          return;
+        }
+        if (nextAd) {
+          savedTrackSnapshot = { trackIndex, positionSec, isPlaying };
+          isAd = true;
+          isPlaying = true;
+        } else {
+          isAd = false;
+          if (savedTrackSnapshot) {
+            trackIndex = savedTrackSnapshot.trackIndex;
+            positionSec = savedTrackSnapshot.positionSec;
+            isPlaying = savedTrackSnapshot.isPlaying;
+            savedTrackSnapshot = null;
+          }
+        }
+        updateAndReport();
+      }
+
+      function resetPlayer() {
+        trackIndex = 0;
+        positionSec = 10;
+        isPlaying = true;
+        shuffleEnabled = false;
+        repeatAriaChecked = "false";
+        isAd = false;
+        savedTrackSnapshot = null;
+        updateAndReport();
+      }
+
+      shuffleBtn.addEventListener("click", () => {
+        shuffleEnabled = !shuffleEnabled;
+        updateAndReport();
+      });
+
+      repeatBtn.addEventListener("click", () => {
+        if (repeatAriaChecked === "false") {
+          repeatAriaChecked = "true";
+        } else if (repeatAriaChecked === "true") {
+          repeatAriaChecked = "mixed";
+        } else {
+          repeatAriaChecked = "false";
+        }
+        updateAndReport();
+      });
+
+      playPauseBtn.addEventListener("click", () => {
+        isPlaying = !isPlaying;
+        updateAndReport();
+      });
+
+      skipForwardBtn.addEventListener("click", () => {
+        advanceToNextTrack();
+      });
+
+      skipBackBtn.addEventListener("click", () => {
+        if (positionSec > 3) {
+          positionSec = 0;
+        } else {
+          trackIndex = Math.max(0, trackIndex - 1);
+          positionSec = 0;
+        }
+        updateAndReport();
+      });
+
+      document.getElementById("btn-seek-near-end").addEventListener("click", seekNearEnd);
+      document.getElementById("btn-finish-track").addEventListener("click", finishTrack);
+      document.getElementById("btn-wrap-start").addEventListener("click", wrapToStart);
+      document.getElementById("btn-toggle-ad").addEventListener("click", () => setAdActive(!isAd));
+      document.getElementById("btn-reset").addEventListener("click", resetPlayer);
+
+      function handleServerCommand(cmd) {
+        switch (cmd) {
+          case "seekNearEnd":
+            seekNearEnd();
+            break;
+          case "finishTrack":
+            finishTrack();
+            break;
+          case "wrapToStart":
+            wrapToStart();
+            break;
+          case "nextTrack":
+            advanceToNextTrack();
+            break;
+          case "adOn":
+            setAdActive(true);
+            break;
+          case "adOff":
+            setAdActive(false);
+            break;
+          case "toggleAd":
+            setAdActive(!isAd);
+            break;
+          case "play":
+            isPlaying = true;
+            updateAndReport();
+            break;
+          case "pause":
+            isPlaying = false;
+            updateAndReport();
+            break;
+          case "reset":
+            resetPlayer();
+            break;
+          default:
+            break;
+        }
+      }
+
+      async function pollCommands() {
+        while (true) {
+          try {
+            const response = await fetch(`/cmd?t=${Date.now()}`, { cache: "no-store" });
+            if (response.status === 200) {
+              const payload = await response.json();
+              if (payload && payload.cmd) {
+                handleServerCommand(payload.cmd);
+              }
+            }
+          } catch (_err) {
+            await new Promise((resolve) => window.setTimeout(resolve, 50));
+          }
+        }
+      }
+
+      updateAndReport();
+      pollCommands();
+    })();
+  </script>
+</body>
+</html>

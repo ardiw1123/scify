@@ -27,6 +27,7 @@
     <string name="action_close">Close</string>
 
     <string name="nav_home">Home</string>
+    <string name="nav_player">Player</string>
     <string name="nav_activity">Activity</string>
     <string name="nav_settings">Settings</string>
 
@@ -56,7 +57,7 @@
     <!-- Onboarding / Permission Gate -->
     <string name="onboarding_title">Setup &amp; Permissions</string>
     <string name="onboarding_subtitle">Complete these permissions and Spotify broadcast steps so Scify can mute ads automatically and stay visible in the background.</string>
-    <string name="onboarding_offline_note">100% local on your device. No internet permission, no account, and no notification access permission required.</string>
+    <string name="onboarding_offline_note">Home mode runs locally on your device without notification access or a Spotify account inside Scify. The Player tab uses internet access to load open.spotify.com.</string>
     <string name="onboarding_badge_required">Required</string>
     <string name="onboarding_badge_recommended">Recommended</string>
     <string name="onboarding_status_granted">Granted</string>
@@ -182,4 +183,27 @@
 
     <string name="settings_about_section">About Scify</string>
     <string name="settings_version_format">Version %1$s</string>
+
+    <!-- Web Player Screen & Foreground Service -->
+    <string name="player_title">Scify Player</string>
+    <string name="player_automute_on">Auto-Mute ON</string>
+    <string name="player_automute_off">Auto-Mute OFF</string>
+    <string name="player_ad_muted">Ad Muted</string>
+    <string name="player_shuffle_on">Shuffle: ON</string>
+    <string name="player_shuffle_off">Shuffle: OFF</string>
+    <string name="player_repeat_on">Repeat: ON</string>
+    <string name="player_repeat_off">Repeat: OFF</string>
+    <string name="player_repeat_progress_format">%1$d/%2$d</string>
+    <string name="player_repeat_dec_cd">Decrease repeat count</string>
+    <string name="player_repeat_inc_cd">Increase repeat count</string>
+    <string name="player_reload_cd">Reload player</string>
+    <string name="player_login_hint">Sign in to Spotify and open a track or playlist to enable Shuffle and Repeat controls.</string>
+
+    <string name="web_player_channel_name">Web Player Playback</string>
+    <string name="web_player_channel_description">Controls background playback and shows ad-muting status for the Scify Player tab.</string>
+    <string name="web_player_fgs_title_idle">Scify Player</string>
+    <string name="web_player_fgs_body_ad_muted">Ad muted by Scify</string>
+    <string name="web_player_fgs_body_repeat_format">Repeat %1$d/%2$d</string>
+    <string name="web_player_fgs_body_playing">Playing in Scify Player</string>
+    <string name="web_player_fgs_body_paused">Paused</string>
 </resources>

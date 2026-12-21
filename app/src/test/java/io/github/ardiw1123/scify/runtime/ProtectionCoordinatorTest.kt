@@ -155,6 +155,7 @@ class ProtectionCoordinatorTest {
             permissionChecker = permissionChecker,
             onProtectionStateSideEffect = { state, _ -> sideEffectStates += state },
             stateMachine = AdDetectorStateMachine(idGenerator = { "diag-${++diagSeq}" }),
+            webPlayerStateMachine = AdDetectorStateMachine(idGenerator = { "web-diag-${++diagSeq}" }),
         )
     }
 
@@ -664,5 +665,306 @@ class ProtectionCoordinatorTest {
         runCurrent()
         assertFalse(harness.volumeController.muted)
         assertEquals(PlaybackClassification.Idle, harness.coordinator.uiState.value.classification)
+    }
+
+    @Test
+    fun webPlayerAutoMuteDoesNotLaunchSpotifyOrTriggerHomeSideEffects() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        harness.settingsRepository.setAutoLaunchSpotifyOnActivate(true)
+        runCurrent()
+
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = 10_000L, source = SignalSource.WebPlayer),
+        )
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 12_000L, source = SignalSource.WebPlayer, mediaId = "spotify:ad:web"),
+        )
+        runCurrent()
+
+        assertEquals(0, harness.spotifyBridge.openSpotifyCalls)
+        assertEquals(0, harness.sideEffectStates.size)
+        assertEquals(ProtectionState.Stopped, harness.coordinator.uiState.value.protectionState)
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.autoMuteEnabled)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+        assertEquals(
+            PlaybackClassification.AdPlaying,
+            harness.coordinator.webPlayerProtectionState.value.classification,
+        )
+        assertEquals(
+            AdMatchReason.SpotifyAdMediaId,
+            harness.coordinator.webPlayerProtectionState.value.lastReason,
+        )
+        assertEquals(1, harness.activityRepository.statistics.first().sessionMutedSegments)
+        assertTrue(
+            harness.activityRepository.diagnostics.first().any {
+                it.source == SignalSource.WebPlayer && it.action == DiagnosticAction.Muted
+            },
+        )
+    }
+
+    @Test
+    fun webPlayerSignalsSuppressConflictingBroadcastFallbackWhileActive() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = 10_000L, source = SignalSource.WebPlayer),
+        )
+        runCurrent()
+
+        // Broadcast fallback within 5_000 ms window must be ignored.
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 12_000L, source = SignalSource.BroadcastFallback),
+        )
+        runCurrent()
+        assertEquals(0, harness.volumeController.muteCalls)
+
+        // Exact boundary (5_000 ms) remains suppressed.
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 15_000L, source = SignalSource.BroadcastFallback),
+        )
+        runCurrent()
+        assertEquals(0, harness.volumeController.muteCalls)
+
+        // After the 5_000 ms window elapses, Home processes BroadcastFallback again.
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 16_000L, source = SignalSource.BroadcastFallback),
+        )
+        runCurrent()
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertEquals(PlaybackClassification.AdPlaying, harness.coordinator.uiState.value.classification)
+        assertTrue(harness.coordinator.uiState.value.managedMuteActive)
+    }
+
+    @Test
+    fun homePauseAndStopDoNotDisableWebPlayerAutoMute() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        runCurrent()
+
+        harness.coordinator.pause()
+        runCurrent()
+        assertEquals(ProtectionState.Paused, harness.coordinator.uiState.value.protectionState)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.autoMuteEnabled)
+
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.WebPlayer, mediaId = "spotify:ad:web"),
+        )
+        runCurrent()
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertTrue(harness.volumeController.muted)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+
+        harness.coordinator.stop()
+        runCurrent()
+        assertEquals(ProtectionState.Stopped, harness.coordinator.uiState.value.protectionState)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.autoMuteEnabled)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+        assertTrue(harness.volumeController.muted)
+
+        // WebPlayer continues restoring and muting new ads while Home is Stopped.
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = 15_000L, source = SignalSource.WebPlayer),
+        )
+        advanceTimeBy(400L)
+        runCurrent()
+        assertFalse(harness.volumeController.muted)
+        assertEquals(1, harness.volumeController.restoreCalls)
+
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 20_000L, source = SignalSource.WebPlayer, mediaId = "spotify:ad:web-2"),
+        )
+        runCurrent()
+        assertEquals(2, harness.volumeController.muteCalls)
+        assertTrue(harness.volumeController.muted)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+    }
+
+    @Test
+    fun manualOverrideCancelsManagedMuteOnWebPlayerStateMachine() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.WebPlayer, mediaId = "spotify:ad:web"),
+        )
+        runCurrent()
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+        assertEquals(1, harness.volumeController.muteCalls)
+
+        harness.volumeController.emitManualOverride()
+        runCurrent()
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.manualOverrideActive)
+        assertFalse(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+        assertFalse(harness.coordinator.uiState.value.manualOverrideActive)
+        assertEquals(0, harness.sideEffectStates.size)
+
+        // Repeated signal for the same ad segment must NOT re-mute.
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 12_000L, source = SignalSource.WebPlayer, mediaId = "spotify:ad:web"),
+        )
+        runCurrent()
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.manualOverrideActive)
+        assertFalse(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+    }
+
+    @Test
+    fun webPlayerAdRestoreUsesConfiguredDebounce() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        harness.settingsRepository.setUnmuteDebounceMs(500)
+        harness.settingsRepository.setBluetoothCompatMode(true)
+        runCurrent()
+
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.WebPlayer, mediaId = "spotify:ad:web"),
+        )
+        runCurrent()
+        assertEquals(
+            PlaybackClassification.AdPlaying,
+            harness.coordinator.webPlayerProtectionState.value.classification,
+        )
+        assertEquals(1, harness.volumeController.muteCalls)
+        assertEquals(true, harness.volumeController.lastMuteCompatFlag)
+        assertEquals(0, harness.volumeController.restoreCalls)
+
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = 20_000L, source = SignalSource.WebPlayer),
+        )
+        runCurrent()
+        assertEquals(
+            PlaybackClassification.UnmutePending,
+            harness.coordinator.webPlayerProtectionState.value.classification,
+        )
+
+        advanceTimeBy(499L)
+        runCurrent()
+        assertEquals(
+            PlaybackClassification.UnmutePending,
+            harness.coordinator.webPlayerProtectionState.value.classification,
+        )
+        assertTrue(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+        assertEquals(0, harness.volumeController.restoreCalls)
+        assertTrue(harness.volumeController.muted)
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(
+            PlaybackClassification.TrackPlaying,
+            harness.coordinator.webPlayerProtectionState.value.classification,
+        )
+        assertFalse(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+        assertEquals(1, harness.volumeController.restoreCalls)
+        assertEquals(true, harness.volumeController.lastRestoreCompatFlag)
+        assertFalse(harness.volumeController.muted)
+    }
+
+    @Test
+    fun permissionRevokedStopsWebPlayerAutoMuteAndCancelsPendingDebounce() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        harness.settingsRepository.setUnmuteDebounceMs(700)
+        runCurrent()
+
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        harness.coordinator.onPlaybackSignal(
+            adSignal(timestampMs = 10_000L, source = SignalSource.WebPlayer, mediaId = "spotify:ad:web"),
+        )
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(timestampMs = 15_000L, source = SignalSource.WebPlayer),
+        )
+        runCurrent()
+        assertEquals(
+            PlaybackClassification.UnmutePending,
+            harness.coordinator.webPlayerProtectionState.value.classification,
+        )
+        assertTrue(harness.volumeController.muted)
+
+        harness.coordinator.onPermissionRevoked()
+        runCurrent()
+        assertFalse(harness.coordinator.webPlayerProtectionState.value.autoMuteEnabled)
+        assertEquals(
+            PlaybackClassification.Idle,
+            harness.coordinator.webPlayerProtectionState.value.classification,
+        )
+        assertFalse(harness.coordinator.webPlayerProtectionState.value.managedMuteActive)
+        assertFalse(harness.volumeController.muted)
+        assertEquals(1, harness.volumeController.restoreCalls)
+
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals(1, harness.volumeController.restoreCalls)
+    }
+
+    @Test
+    fun switchingToWebPlayerCancelsStaleBroadcastTrackBoundaryCheck() = runTest(StandardTestDispatcher()) {
+        val harness = TestHarness(this)
+        runCurrent()
+
+        harness.coordinator.activate()
+        harness.volumeController.mediaAudioActive = true
+
+        val baseTime = harness.clock.nowMs
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = baseTime,
+                source = SignalSource.BroadcastFallback,
+                title = "Ending Native Song",
+                artist = "Band",
+            ).copy(
+                durationMs = 10_000L,
+                playbackPositionMs = 8_000L,
+                timeSentMs = baseTime,
+            ),
+        )
+        runCurrent()
+        assertEquals(0, harness.volumeController.muteCalls)
+
+        val webStartTime = baseTime + 500L
+        harness.clock.nowMs = webStartTime
+        harness.coordinator.setWebPlayerAutoMuteActive(true)
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = webStartTime,
+                source = SignalSource.WebPlayer,
+                title = "Web Song",
+                artist = "Web Artist",
+            ),
+        )
+        harness.coordinator.onPlaybackSignal(
+            trackSignal(
+                timestampMs = webStartTime + 200L,
+                source = SignalSource.BroadcastFallback,
+                title = "Ending Native Song",
+                artist = "Band",
+            ).copy(
+                durationMs = 10_000L,
+                playbackPositionMs = 8_700L,
+                timeSentMs = webStartTime + 200L,
+                isPlaying = false,
+            ),
+        )
+        runCurrent()
+
+        // Advance past the original track boundary and WebPlayer priority window.
+        harness.clock.nowMs = baseTime + 10_000L
+        advanceTimeBy(10_000L)
+        runCurrent()
+
+        assertEquals(0, harness.volumeController.muteCalls)
+        assertFalse(harness.volumeController.muted)
+        assertEquals(ProtectionState.Active, harness.coordinator.uiState.value.protectionState)
+        assertEquals(
+            PlaybackClassification.TrackPlaying,
+            harness.coordinator.uiState.value.classification,
+        )
     }
 }

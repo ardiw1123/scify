@@ -295,4 +295,49 @@ class DataStoreSerializationTest {
         repository.deleteCustomPattern("p1")
         assertTrue(repository.settings.first().customAdPatterns.isEmpty())
     }
+
+    @Test
+    fun legacyV102SettingsJsonDefaultsNewWebPlayerFields() = runTest {
+        val legacyJson = """
+            {
+                "unmuteDebounceMs": 600,
+                "bluetoothCompatMode": true,
+                "autoLaunchSpotifyOnActivate": false,
+                "onboardingCompleted": true,
+                "themeMode": "Dark",
+                "appLanguage": "Indonesian",
+                "customAdPatterns": []
+            }
+        """.trimIndent()
+
+        val decoded = SettingsSerializer.readFrom(ByteArrayInputStream(legacyJson.encodeToByteArray()))
+        assertEquals(600, decoded.unmuteDebounceMs)
+        assertTrue(decoded.bluetoothCompatMode)
+        assertEquals(2, decoded.defaultRepeatCount)
+        assertTrue(decoded.webPlayerAutoMuteEnabled)
+    }
+
+    @Test
+    fun settingsRepository_clampsDefaultRepeatCountAndPersistsAutoMute() = runTest {
+        val file = File(tempFolder.root, "settings_web_player.json")
+        val dataStore = createDiskDataStore(
+            file = file,
+            serializer = SettingsSerializer,
+            defaultValue = ScifySettings(),
+            scope = backgroundScope,
+        )
+        val repository = SettingsRepository(dataStore)
+
+        repository.setDefaultRepeatCount(1)
+        assertEquals(2, repository.settings.first().defaultRepeatCount)
+
+        repository.setDefaultRepeatCount(150)
+        assertEquals(99, repository.settings.first().defaultRepeatCount)
+
+        repository.setDefaultRepeatCount(5)
+        assertEquals(5, repository.settings.first().defaultRepeatCount)
+
+        repository.setWebPlayerAutoMuteEnabled(false)
+        assertFalse(repository.settings.first().webPlayerAutoMuteEnabled)
+    }
 }

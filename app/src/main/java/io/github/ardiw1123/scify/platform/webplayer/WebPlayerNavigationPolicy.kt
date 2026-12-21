@@ -1,0 +1,71 @@
+package io.github.ardiw1123.scify.platform.webplayer
+
+import java.net.URI
+import java.net.URISyntaxException
+
+object WebPlayerNavigationPolicy {
+
+    private val ALLOWED_EXACT_OAUTH_HOSTS = setOf(
+        "accounts.google.com",
+        "appleid.apple.com",
+        "www.facebook.com",
+        "m.facebook.com",
+        "facebook.com",
+    )
+
+    private const val LOOPBACK_HOST = "127.0.0.1"
+
+    fun isAllowedNavigation(uri: String, allowLoopbackDebug: Boolean = false): Boolean {
+        val parsed = parseSafeUri(uri) ?: return false
+        val scheme = parsed.scheme?.lowercase() ?: return false
+        val host = parsed.host?.lowercase() ?: return false
+        if (!parsed.userInfo.isNullOrEmpty()) {
+            return false
+        }
+
+        if (allowLoopbackDebug && scheme == "http" && host == LOOPBACK_HOST) {
+            return true
+        }
+
+        if (scheme != "https") {
+            return false
+        }
+
+        return isSpotifyDomain(host) ||
+            isScdnDomain(host) ||
+            host in ALLOWED_EXACT_OAUTH_HOSTS
+    }
+
+    fun isAllowedDrmOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean {
+        val parsed = parseSafeUri(uri) ?: return false
+        val scheme = parsed.scheme?.lowercase() ?: return false
+        val host = parsed.host?.lowercase() ?: return false
+        if (!parsed.userInfo.isNullOrEmpty()) {
+            return false
+        }
+
+        if (allowLoopbackDebug && scheme == "http" && host == LOOPBACK_HOST) {
+            return true
+        }
+
+        return scheme == "https" && isSpotifyDomain(host)
+    }
+
+    private fun parseSafeUri(rawUri: String): URI? {
+        val trimmed = rawUri.trim()
+        if (trimmed.isEmpty()) {
+            return null
+        }
+        return try {
+            URI(trimmed)
+        } catch (_: URISyntaxException) {
+            null
+        }
+    }
+
+    private fun isSpotifyDomain(host: String): Boolean =
+        host == "spotify.com" || host.endsWith(".spotify.com")
+
+    private fun isScdnDomain(host: String): Boolean =
+        host == "scdn.co" || host.endsWith(".scdn.co")
+}

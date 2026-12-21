@@ -12,6 +12,7 @@ import io.github.ardiw1123.scify.platform.oem.OemBatteryIntents
 import io.github.ardiw1123.scify.platform.permission.AndroidPermissionChecker
 import io.github.ardiw1123.scify.platform.permission.PermissionChecker
 import io.github.ardiw1123.scify.platform.spotify.SpotifySessionBridge
+import io.github.ardiw1123.scify.platform.webplayer.WebPlayerController
 import io.github.ardiw1123.scify.runtime.ProtectionCoordinator
 import io.github.ardiw1123.scify.service.ScifyForegroundService
 import io.github.ardiw1123.scify.service.ScifyTileService
@@ -47,6 +48,17 @@ open class ScifyAppContainer(
                 }
                 ScifyTileService.requestSync(appContext)
             },
+        )
+    }
+
+    open val webPlayerController: WebPlayerController by lazy {
+        WebPlayerController(
+            appContext = appContext,
+            scope = coordinatorScope,
+            clock = clock,
+            settingsRepository = settingsRepository,
+            protectionCoordinator = protectionCoordinator,
+            permissionChecker = permissionChecker,
         )
     }
 }

@@ -5,6 +5,7 @@ import androidx.datastore.core.Serializer
 import io.github.ardiw1123.scify.domain.model.CustomAdPattern
 import io.github.ardiw1123.scify.domain.model.DetectionSettings
 import io.github.ardiw1123.scify.domain.model.PatternMatchMode
+import io.github.ardiw1123.scify.domain.model.TrackRepeatSnapshot
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -59,6 +60,8 @@ data class ScifySettings(
     val themeMode: ThemeMode = ThemeMode.Dark,
     val appLanguage: AppLanguage = AppLanguage.System,
     val customAdPatterns: List<CustomAdPatternDto> = emptyList(),
+    val defaultRepeatCount: Int = TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT,
+    val webPlayerAutoMuteEnabled: Boolean = true,
 )
 
 fun ScifySettings.toDetectionSettings(): DetectionSettings = DetectionSettings(
