@@ -1,5 +1,7 @@
 package io.github.ardiw1123.scify.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +47,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +65,7 @@ import io.github.ardiw1123.scify.di.ScifyAppContainer
 import io.github.ardiw1123.scify.domain.model.CustomAdPattern
 import io.github.ardiw1123.scify.domain.model.DetectionSettings
 import io.github.ardiw1123.scify.domain.model.PatternMatchMode
+import io.github.ardiw1123.scify.platform.update.AppUpdateChecker
 import io.github.ardiw1123.scify.ui.ScifyTestTags
 import io.github.ardiw1123.scify.ui.components.ScifyButtonVariant
 import io.github.ardiw1123.scify.ui.components.ScifyCard
@@ -80,6 +86,8 @@ fun SettingsScreen(
         factory = SettingsViewModel.factory(container),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val contextForUpdate = LocalContext.current
 
     var showPatternDialog by rememberSaveable { mutableStateOf(false) }
     var editingPatternId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -383,6 +391,60 @@ fun SettingsScreen(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                ScifyPillButton(
+                                    text = stringResource(R.string.settings_check_update_btn),
+                                    onClick = { viewModel.checkForUpdate(BuildConfig.VERSION_NAME) },
+                                    enabled = updateState !is UpdateUiState.Checking,
+                                    variant = ScifyButtonVariant.Primary,
+                                    modifier = Modifier.testTag(ScifyTestTags.SETTINGS_CHECK_UPDATE_BTN),
+                                )
+                            }
+
+                            val extended = ScifyTheme.extendedColors
+                            when (val currentUpdate = updateState) {
+                                UpdateUiState.Checking -> {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = stringResource(R.string.settings_update_checking),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.testTag(ScifyTestTags.SETTINGS_UPDATE_STATUS),
+                                    )
+                                }
+                                is UpdateUiState.UpToDate -> {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_update_up_to_date_format,
+                                            currentUpdate.currentVersion,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = extended.primaryText,
+                                        modifier = Modifier.testTag(ScifyTestTags.SETTINGS_UPDATE_STATUS),
+                                    )
+                                }
+                                is UpdateUiState.Error -> {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_update_error_format,
+                                            currentUpdate.message,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = extended.errorText,
+                                        modifier = Modifier.testTag(ScifyTestTags.SETTINGS_UPDATE_STATUS),
+                                    )
+                                }
+                                UpdateUiState.Idle,
+                                is UpdateUiState.UpdateAvailable,
+                                -> Unit
+                            }
                         }
                     }
                 }
@@ -411,6 +473,69 @@ fun SettingsScreen(
                 )
                 showPatternDialog = false
                 editingPatternId = null
+            },
+        )
+    }
+
+    val availableUpdate = updateState as? UpdateUiState.UpdateAvailable
+    if (availableUpdate != null) {
+        val sizeText = AppUpdateChecker.formatSizeMb(availableUpdate.release.sizeBytes)
+        val sizeSuffix = if (sizeText.isNotEmpty()) " ($sizeText)" else ""
+        AlertDialog(
+            onDismissRequest = viewModel::dismissUpdateDialog,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_update_available_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.settings_update_available_desc_format,
+                        availableUpdate.release.version,
+                        availableUpdate.currentVersion,
+                        sizeSuffix,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.dismissUpdateDialog()
+                        runCatching {
+                            contextForUpdate.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(availableUpdate.release.downloadUrl),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag(ScifyTestTags.SETTINGS_DOWNLOAD_UPDATE_BTN),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_update_download_btn),
+                        color = ScifyTheme.extendedColors.primaryText,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = viewModel::dismissUpdateDialog,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_update_later_btn),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             },
         )
     }

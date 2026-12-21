@@ -183,6 +183,15 @@
 
     <string name="settings_about_section">Tentang Scify</string>
     <string name="settings_version_format">Versi %1$s</string>
+    <string name="settings_check_update_btn">Periksa Pembaruan</string>
+    <string name="settings_update_checking">Memeriksa pembaruan...</string>
+    <string name="settings_update_up_to_date_format">Kamu sudah memakai versi terbaru (%1$s).</string>
+    <string name="settings_update_available_title">Pembaruan tersedia</string>
+    <string name="settings_update_available_desc_format">Versi %1$s tersedia (saat ini: %2$s)%3$s. Unduh APK terbaru dari landing page Scify lewat browser.</string>
+    <string name="settings_update_download_btn">Unduh Pembaruan</string>
+    <string name="settings_update_later_btn">Nanti</string>
+    <string name="settings_update_error_format">Gagal memeriksa pembaruan: %1$s</string>
+    <string name="home_web_automute_active_note">Auto-Bisu Scify Player sedang ON. Iklan yang diputar di tab Player tetap dibisukan walau Proteksi Home dalam status Berhenti.</string>
 
     <!-- Web Player Screen & Foreground Service -->
     <string name="player_title">Scify Player</string>
@@ -198,9 +207,41 @@
     <string name="player_repeat_inc_cd">Tambah hitungan ulangi</string>
     <string name="player_reload_cd">Muat ulang pemutar</string>
     <string name="player_login_hint">Masuk ke Spotify dan buka lagu atau playlist untuk mengaktifkan kontrol Shuffle dan Ulangi.</string>
+    <string name="player_auth_title">Hubungkan akun Spotify</string>
+    <string name="player_auth_desc">Login sekali melalui halaman web resmi Spotify (accounts.spotify.com) agar Scify bisa menjalankan pemutar di latar belakang, mengatur Shuffle dan Ulangi pada akun gratis, serta muncul di Spotify Connect.</string>
+    <string name="player_login_btn">Hubungkan Akun Spotify</string>
+    <string name="player_login_cancel_btn">Kembali</string>
+    <string name="player_login_header">Login Spotify</string>
+    <string name="player_manual_web_header">Scify Player</string>
+    <string name="player_show_web_btn">Tampilkan Scify Player</string>
+    <string name="player_hide_web_btn">Sembunyikan Browser</string>
+    <string name="player_reconnect_btn">Hubungkan Ulang</string>
+    <string name="player_session_stopped_hint">Sesi pemutar berhenti. Hubungkan ulang untuk melanjutkan pemutaran latar belakang.</string>
+    <string name="player_now_playing_title">Sedang Diputar</string>
+    <string name="player_now_playing_waiting">Menunggu pemutaran dari Scify Player atau Spotify Connect.</string>
+    <string name="player_controls_title">Shuffle dan Ulangi</string>
+    <string name="player_connect_title">Spotify Connect</string>
+    <string name="player_connect_desc">Buka aplikasi Spotify, ketuk ikon perangkat, lalu pilih Scify Player untuk memutar musik melalui Scify.</string>
+    <string name="player_open_spotify_btn">Buka Spotify</string>
+    <string name="player_spotify_not_installed">Aplikasi Spotify belum terpasang di perangkat ini.</string>
+    <string name="player_prev_cd">Lagu sebelumnya</string>
+    <string name="player_play_pause_cd">Putar atau jeda</string>
+    <string name="player_next_cd">Lagu berikutnya</string>
+    <string name="player_auth_optional_note">Login bersifat opsional. Mode Home berjalan sepenuhnya lokal tanpa akun Spotify atau formulir login.</string>
+    <string name="player_auth_otp_tip_title">Tips untuk pengguna login Google</string>
+    <string name="player_auth_otp_tip_desc">Browser ini terisolasi dari Chrome dan sesi akun Google di ponsel. Kamu bisa memasukkan email Spotify lalu meminta kode verifikasi 6 digit dari Spotify agar tidak perlu mengetik sandi Google.</string>
+    <string name="player_auth_privacy_title">Cakupan jembatan open-source</string>
+    <string name="player_auth_privacy_desc">Skrip scify_web_bridge hanya berjalan di https://open.spotify.com/* dan tidak dimuat di accounts.spotify.com atau halaman login Google. Scify tidak punya server backend dan tidak menyimpan sandi.</string>
+    <string name="player_address_https_cd">Koneksi HTTPS</string>
+    <string name="player_remote_device_hint">Pemutaran sedang aktif di perangkat lain. Pilih Scify Player di Spotify Connect atau ketuk Tampilkan Scify Player agar kontrol Shuffle dan Ulangi aktif.</string>
+    <string name="player_logout_btn">Keluar / Hapus Sesi</string>
+    <string name="player_logout_dialog_title">Hapus sesi web Spotify?</string>
+    <string name="player_logout_dialog_desc">Tindakan ini menghentikan pemutar latar belakang dan menghapus cookie serta data situs Spotify yang tersimpan di dalam Scify.</string>
+    <string name="player_logout_confirm_btn">Keluar</string>
+    <string name="player_logout_cancel_btn">Batal</string>
 
-    <string name="web_player_channel_name">Pemutaran Web Player</string>
-    <string name="web_player_channel_description">Mengendalikan pemutaran latar belakang dan menampilkan status pembisuan iklan untuk tab Pemutar Scify.</string>
+    <string name="web_player_channel_name">Pemutaran Scify Player</string>
+    <string name="web_player_channel_description">Mengendalikan pemutaran latar belakang dan menampilkan status pembisuan iklan untuk tab Scify Player.</string>
     <string name="web_player_fgs_title_idle">Scify Player</string>
     <string name="web_player_fgs_body_ad_muted">Iklan dibisukan oleh Scify</string>
     <string name="web_player_fgs_body_repeat_format">Ulangi %1$d/%2$d</string>

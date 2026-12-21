@@ -138,6 +138,7 @@ fun HomeScreen(
 
                 HeroProtectionCard(
                     protection = protection,
+                    webPlayerAutoMuteActive = state.webPlayerAutoMuteActive,
                     onActivate = viewModel::activate,
                     onPause = viewModel::pause,
                     onResume = viewModel::resume,
@@ -192,6 +193,7 @@ private fun PermissionRevokedBanner(
 @Composable
 private fun HeroProtectionCard(
     protection: ProtectionUiState,
+    webPlayerAutoMuteActive: Boolean,
     onActivate: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -241,6 +243,16 @@ private fun HeroProtectionCard(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        if (protection.protectionState == ProtectionState.Stopped && webPlayerAutoMuteActive) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.home_web_automute_active_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = extended.adAmberText,
+                modifier = Modifier.testTag(ScifyTestTags.HOME_WEB_AUTOMUTE_NOTE),
+            )
+        }
 
         Spacer(modifier = Modifier.height(18.dp))
 

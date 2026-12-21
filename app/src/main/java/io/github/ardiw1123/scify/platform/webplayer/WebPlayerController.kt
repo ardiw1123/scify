@@ -11,8 +11,10 @@ import io.github.ardiw1123.scify.domain.model.PlaybackSignal
 import io.github.ardiw1123.scify.domain.model.SignalSource
 import io.github.ardiw1123.scify.domain.model.TrackRepeatCommand
 import io.github.ardiw1123.scify.domain.model.TrackRepeatSnapshot
+import io.github.ardiw1123.scify.domain.model.WebPlayerDisplayMode
 import io.github.ardiw1123.scify.domain.model.WebPlayerUiState
 import io.github.ardiw1123.scify.domain.model.WebRepeatMode
+import io.github.ardiw1123.scify.domain.model.resolveNextDisplayMode
 import io.github.ardiw1123.scify.domain.player.TrackRepeatStateMachine
 import io.github.ardiw1123.scify.platform.permission.PermissionChecker
 import io.github.ardiw1123.scify.runtime.ProtectionCoordinator
@@ -34,6 +36,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebRequestError
 
@@ -66,8 +69,12 @@ class WebPlayerController(
     private var sessionActive = false
     private var sessionGeneration = 0L
     private var serviceStarted = false
-    private var latestAutoMuteEnabled = true
+    private var contentProcessDead = false
+    private var lastProcessRecoveryMs = Long.MIN_VALUE / 4
+    private var latestAutoMuteEnabled = false
     private var lastBridgeSnapshotMs = Long.MIN_VALUE / 4
+    private var lastAutoRepeatCommandMs = Long.MIN_VALUE / 4
+    private var lastAutoRepeatCommandMode: WebRepeatMode? = null
 
     private var fallbackTitle = ""
     private var fallbackArtist = ""
@@ -114,8 +121,20 @@ class WebPlayerController(
             hasUserGesture: Boolean,
         ) {
             if (!url.isNullOrBlank()) {
+                val onPlayerOrigin = WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(url, BuildConfig.DEBUG)
                 synchronized(stateLock) {
-                    _uiState.value = _uiState.value.copy(pageUrl = url)
+                    _uiState.value = if (onPlayerOrigin) {
+                        _uiState.value.copy(pageUrl = url)
+                    } else {
+                        _uiState.value.copy(
+                            pageUrl = url,
+                            isLoggedIn = false,
+                            controlsAvailable = false,
+                            shuffleControlAvailable = false,
+                            repeatControlAvailable = false,
+                            isRemoteConnectPlayback = false,
+                        )
+                    }
                 }
             }
         }
@@ -140,10 +159,19 @@ class WebPlayerController(
             session: GeckoSession,
             perm: GeckoSession.PermissionDelegate.ContentPermission,
         ): GeckoResult<Int> {
-            val decision = if (
-                perm.permission == GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS &&
-                WebPlayerNavigationPolicy.isAllowedDrmOrigin(perm.uri.orEmpty(), BuildConfig.DEBUG)
-            ) {
+            val origin = perm.uri.orEmpty()
+            val allowed = when (perm.permission) {
+                GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS -> {
+                    WebPlayerNavigationPolicy.isAllowedDrmOrigin(origin, BuildConfig.DEBUG)
+                }
+                GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+                GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
+                -> {
+                    WebPlayerNavigationPolicy.isAllowedAutoplayOrigin(origin, BuildConfig.DEBUG)
+                }
+                else -> false
+            }
+            val decision = if (allowed) {
                 GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
             } else {
                 GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
@@ -164,17 +192,48 @@ class WebPlayerController(
 
     private val progressDelegate = object : GeckoSession.ProgressDelegate {
         override fun onPageStart(session: GeckoSession, url: String) {
+            val onPlayerOrigin = WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(url, BuildConfig.DEBUG)
             synchronized(stateLock) {
-                _uiState.value = _uiState.value.copy(
-                    pageLoading = true,
-                    pageUrl = url,
-                    errorMessage = null,
-                )
+                _uiState.value = if (onPlayerOrigin) {
+                    _uiState.value.copy(
+                        pageLoading = true,
+                        pageUrl = url,
+                        errorMessage = null,
+                    )
+                } else {
+                    _uiState.value.copy(
+                        pageLoading = true,
+                        pageUrl = url,
+                        isLoggedIn = false,
+                        controlsAvailable = false,
+                        shuffleControlAvailable = false,
+                        repeatControlAvailable = false,
+                        isRemoteConnectPlayback = false,
+                        errorMessage = null,
+                    )
+                }
             }
         }
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
             synchronized(stateLock) {
+                _uiState.value = _uiState.value.copy(pageLoading = false)
+            }
+        }
+    }
+
+    private val contentDelegate = object : GeckoSession.ContentDelegate {
+        override fun onCrash(session: GeckoSession) {
+            handleContentProcessTerminated(session)
+        }
+
+        override fun onKill(session: GeckoSession) {
+            handleContentProcessTerminated(session)
+        }
+
+        override fun onFirstComposite(session: GeckoSession) {
+            synchronized(stateLock) {
+                contentProcessDead = false
                 _uiState.value = _uiState.value.copy(pageLoading = false)
             }
         }
@@ -326,6 +385,9 @@ class WebPlayerController(
                     _uiState.value = _uiState.value.copy(
                         bridgeConnected = false,
                         controlsAvailable = false,
+                        shuffleControlAvailable = false,
+                        repeatControlAvailable = false,
+                        isRemoteConnectPlayback = false,
                     )
                 }
             }
@@ -371,9 +433,79 @@ class WebPlayerController(
         }
     }
 
-    fun attachView(view: GeckoView) {
+    fun openLoginWebView() {
+        synchronized(stateLock) {
+            _uiState.value = _uiState.value.copy(
+                displayMode = WebPlayerDisplayMode.LoginWebView,
+                errorMessage = null,
+            )
+        }
+        runOnMainThread {
+            val session = initOnMainThread(initialUrl = SPOTIFY_LOGIN_URL)
+            val shouldLoadLoginUrl = synchronized(stateLock) {
+                val currentUrl = _uiState.value.pageUrl
+                val isHttpsPlayer = currentUrl.startsWith("https://open.spotify.com", ignoreCase = true)
+                isHttpsPlayer && !_uiState.value.isLoggedIn && !_uiState.value.controlsAvailable
+            }
+            if (shouldLoadLoginUrl) {
+                session.loadUri(SPOTIFY_LOGIN_URL)
+            }
+        }
+    }
+
+    fun closeLoginWebView() {
+        synchronized(stateLock) {
+            val nextMode = if (_uiState.value.isLoggedIn || _uiState.value.controlsAvailable) {
+                WebPlayerDisplayMode.NativeDashboard
+            } else {
+                WebPlayerDisplayMode.AuthGate
+            }
+            _uiState.value = _uiState.value.copy(displayMode = nextMode)
+        }
+    }
+
+    fun showManualWebView() {
+        synchronized(stateLock) {
+            _uiState.value = _uiState.value.copy(displayMode = WebPlayerDisplayMode.ManualWebView)
+        }
+        runOnMainThread {
+            initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+        }
+    }
+
+    fun hideManualWebView() {
+        synchronized(stateLock) {
+            val nextMode = if (_uiState.value.isLoggedIn || _uiState.value.controlsAvailable) {
+                WebPlayerDisplayMode.NativeDashboard
+            } else {
+                WebPlayerDisplayMode.AuthGate
+            }
+            _uiState.value = _uiState.value.copy(displayMode = nextMode)
+        }
+    }
+
+    fun reconnectSession() {
         runOnMainThread {
             val session = initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+            val view = attachedViewRef?.get()
+            if (view != null && view.session !== session) {
+                if (view.session != null) {
+                    view.releaseSession()
+                }
+                view.setSession(session)
+            }
+        }
+    }
+
+    fun attachView(view: GeckoView) {
+        runOnMainThread {
+            val recoveryUrl = currentRecoveryUrl()
+            val needsRecreate = synchronized(stateLock) { contentProcessDead }
+            val session = if (needsRecreate) {
+                recreateSessionOnMainThread(recoveryUrl)
+            } else {
+                initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+            }
             val previousView = attachedViewRef?.get()
             if (previousView != null && previousView !== view && previousView.session === session) {
                 previousView.releaseSession()
@@ -385,6 +517,23 @@ class WebPlayerController(
                 view.setSession(session)
             }
             attachedViewRef = WeakReference(view)
+            session.setActive(true)
+            view.requestNewSurface()
+        }
+    }
+
+    fun onBrowserVisibilityChanged(visible: Boolean) {
+        if (!visible) {
+            return
+        }
+        runOnMainThread {
+            val shouldRecreate = synchronized(stateLock) { sessionActive && contentProcessDead }
+            if (shouldRecreate) {
+                recreateSessionOnMainThread(currentRecoveryUrl())
+                return@runOnMainThread
+            }
+            geckoSession?.takeIf { it.isOpen }?.setActive(true)
+            attachedViewRef?.get()?.requestNewSurface()
         }
     }
 
@@ -412,7 +561,7 @@ class WebPlayerController(
                 applyRepeatSnapshotLocked(it.snapshot)
             }
         }
-        executeRepeatCommands(output.commands)
+        executeRepeatCommands(output.commands, isExplicitUserAction = true)
     }
 
     fun incrementRepeatTarget() {
@@ -437,13 +586,21 @@ class WebPlayerController(
     }
 
     fun reload() {
+        synchronized(stateLock) {
+            _uiState.value = _uiState.value.copy(
+                pageLoading = true,
+                errorMessage = null,
+            )
+        }
         runOnMainThread {
             val session = geckoSession
-            val active = synchronized(stateLock) { sessionActive }
-            if (session == null || !active || !session.isOpen) {
-                initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+            val (active, dead) = synchronized(stateLock) { sessionActive to contentProcessDead }
+            if (session == null || !active || !session.isOpen || dead) {
+                recreateSessionOnMainThread(currentRecoveryUrl())
             } else {
-                session.reload()
+                session.setActive(true)
+                attachedViewRef?.get()?.requestNewSurface()
+                session.reload(GeckoSession.LOAD_FLAGS_BYPASS_CACHE)
             }
         }
     }
@@ -508,6 +665,8 @@ class WebPlayerController(
             val existingPort = bridgePort
             bridgePort = null
             lastBridgeSnapshotMs = Long.MIN_VALUE / 4
+            lastAutoRepeatCommandMs = Long.MIN_VALUE / 4
+            lastAutoRepeatCommandMode = null
             fallbackTitle = ""
             fallbackArtist = ""
             fallbackAlbum = ""
@@ -517,6 +676,8 @@ class WebPlayerController(
             val resetOutput = repeatStateMachine.reset()
             _uiState.value = WebPlayerUiState(
                 initialized = false,
+                displayMode = WebPlayerDisplayMode.AuthGate,
+                isLoggedIn = false,
                 repeatTargetCount = resetOutput.snapshot.targetCount,
                 autoMuteEnabled = latestAutoMuteEnabled,
             )
@@ -550,10 +711,40 @@ class WebPlayerController(
                 if (!sessionActive && sessionGeneration == capturedGeneration) {
                     _uiState.value = _uiState.value.copy(
                         initialized = false,
+                        displayMode = WebPlayerDisplayMode.AuthGate,
+                        isLoggedIn = false,
+                        controlsAvailable = false,
+                        shuffleControlAvailable = false,
+                        repeatControlAvailable = false,
+                        isRemoteConnectPlayback = false,
                         repeatTargetCount = repeatTarget,
                         autoMuteEnabled = autoMutePref,
                     )
                 }
+            }
+        }
+    }
+
+    fun logoutAndClearSession() {
+        stopSession()
+        runOnMainThread {
+            val flags = StorageController.ClearFlags.COOKIES or
+                StorageController.ClearFlags.SITE_DATA or
+                StorageController.ClearFlags.AUTH_SESSIONS
+            runCatching {
+                geckoRuntime?.storageController?.clearData(flags)
+            }
+            synchronized(stateLock) {
+                _uiState.value = _uiState.value.copy(
+                    displayMode = WebPlayerDisplayMode.AuthGate,
+                    isLoggedIn = false,
+                    controlsAvailable = false,
+                    shuffleControlAvailable = false,
+                    repeatControlAvailable = false,
+                    isRemoteConnectPlayback = false,
+                    pageUrl = "",
+                    errorMessage = null,
+                )
             }
         }
     }
@@ -582,20 +773,99 @@ class WebPlayerController(
         }
     }
 
+    private fun handleContentProcessTerminated(session: GeckoSession) {
+        val nowMs = clock.nowEpochMs()
+        val (shouldRecover, recoveryUrl) = synchronized(stateLock) {
+            if (geckoSession !== session) {
+                return
+            }
+            contentProcessDead = true
+            bridgePort = null
+            _uiState.value = _uiState.value.copy(
+                bridgeConnected = false,
+                controlsAvailable = false,
+                shuffleControlAvailable = false,
+                repeatControlAvailable = false,
+                isRemoteConnectPlayback = false,
+                pageLoading = false,
+            )
+            val canAutoRecover = sessionActive &&
+                attachedViewRef?.get() != null &&
+                (nowMs - lastProcessRecoveryMs) >= PROCESS_RECOVERY_COOLDOWN_MS
+            if (canAutoRecover) {
+                lastProcessRecoveryMs = nowMs
+            }
+            canAutoRecover to currentRecoveryUrlLocked()
+        }
+        if (shouldRecover) {
+            runOnMainThread {
+                recreateSessionOnMainThread(recoveryUrl)
+            }
+        }
+    }
+
+    private fun recreateSessionOnMainThread(url: String): GeckoSession {
+        val existingPort = synchronized(stateLock) {
+            contentProcessDead = false
+            val port = bridgePort
+            bridgePort = null
+            port
+        }
+        runCatching { existingPort?.disconnect() }
+        activeMediaSession?.stop()
+        activeMediaSession = null
+        val oldSession = geckoSession
+        geckoSession = null
+        val view = attachedViewRef?.get()
+        if (view != null && view.session != null && (oldSession == null || view.session === oldSession)) {
+            view.releaseSession()
+        }
+        runCatching { oldSession?.stop() }
+        runCatching { oldSession?.close() }
+        val newSession = initOnMainThread(initialUrl = url)
+        if (view != null) {
+            if (view.session !== newSession) {
+                view.setSession(newSession)
+            }
+            newSession.setActive(true)
+            view.requestNewSurface()
+        }
+        return newSession
+    }
+
+    private fun currentRecoveryUrl(): String = synchronized(stateLock) {
+        currentRecoveryUrlLocked()
+    }
+
+    private fun currentRecoveryUrlLocked(): String {
+        val current = _uiState.value.pageUrl
+        return if (
+            current.isNotBlank() &&
+            WebPlayerNavigationPolicy.isAllowedNavigation(current, BuildConfig.DEBUG)
+        ) {
+            current
+        } else {
+            SPOTIFY_WEB_PLAYER_URL
+        }
+    }
+
     private fun initOnMainThread(initialUrl: String): GeckoSession {
         val runtime = ensureRuntime()
-        geckoSession?.takeIf { it.isOpen }?.let { existing ->
+        val isDead = synchronized(stateLock) { contentProcessDead }
+        geckoSession?.takeIf { it.isOpen && !isDead }?.let { existing ->
             synchronized(stateLock) {
                 sessionActive = true
                 sessionGeneration += 1L
                 _uiState.value = _uiState.value.copy(initialized = true)
             }
+            existing.setActive(true)
             syncAutoMuteToCoordinator()
             return existing
         }
 
         val sessionSettings = GeckoSessionSettings.Builder()
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
             .suspendMediaWhenInactive(false)
             .allowJavascript(true)
             .build()
@@ -605,11 +875,15 @@ class WebPlayerController(
             this.permissionDelegate = this@WebPlayerController.permissionDelegate
             this.progressDelegate = this@WebPlayerController.progressDelegate
             this.mediaSessionDelegate = this@WebPlayerController.mediaSessionDelegate
+            this.contentDelegate = this@WebPlayerController.contentDelegate
             open(runtime)
+            setPriorityHint(GeckoSession.PRIORITY_HIGH)
+            setActive(true)
         }
         geckoSession = session
 
         synchronized(stateLock) {
+            contentProcessDead = false
             sessionActive = true
             sessionGeneration += 1L
             _uiState.value = _uiState.value.copy(
@@ -677,9 +951,26 @@ class WebPlayerController(
             }
             lastBridgeSnapshotMs = nowMs
             val output = repeatStateMachine.onPlaybackSnapshot(snapshot)
-            _uiState.value = _uiState.value.copy(
-                bridgeConnected = true,
+            val currentState = _uiState.value
+            val onPlayerOrigin = WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(
+                uri = currentState.pageUrl,
+                allowLoopbackDebug = BuildConfig.DEBUG,
+            )
+            val nextDisplayMode = resolveNextDisplayMode(
+                current = currentState.displayMode,
+                sessionActive = sessionActive,
+                isLoggedIn = snapshot.isLoggedIn,
                 controlsAvailable = snapshot.controlsAvailable,
+                onSpotifyPlayerOrigin = onPlayerOrigin,
+            )
+            _uiState.value = currentState.copy(
+                bridgeConnected = true,
+                displayMode = nextDisplayMode,
+                isLoggedIn = snapshot.isLoggedIn,
+                controlsAvailable = snapshot.controlsAvailable,
+                shuffleControlAvailable = snapshot.shuffleControlAvailable,
+                repeatControlAvailable = snapshot.repeatControlAvailable,
+                isRemoteConnectPlayback = snapshot.isRemoteConnectPlayback,
                 title = snapshot.title,
                 artist = snapshot.artist,
                 album = snapshot.album,
@@ -716,14 +1007,33 @@ class WebPlayerController(
         }
     }
 
-    private fun executeRepeatCommands(commands: List<TrackRepeatCommand>) {
+    private fun executeRepeatCommands(
+        commands: List<TrackRepeatCommand>,
+        isExplicitUserAction: Boolean = false,
+    ) {
+        val nowMs = clock.nowEpochMs()
         for (command in commands) {
             when (command) {
                 is TrackRepeatCommand.SetWebRepeatMode -> {
-                    sendBridgeCommand(
-                        type = COMMAND_SET_REPEAT,
-                        value = command.mode.toWireValue(),
-                    )
+                    val shouldSkip = synchronized(stateLock) {
+                        if (
+                            !isExplicitUserAction &&
+                            lastAutoRepeatCommandMode == command.mode &&
+                            (nowMs - lastAutoRepeatCommandMs) < REPEAT_COMMAND_COOLDOWN_MS
+                        ) {
+                            true
+                        } else {
+                            lastAutoRepeatCommandMode = command.mode
+                            lastAutoRepeatCommandMs = nowMs
+                            false
+                        }
+                    }
+                    if (!shouldSkip) {
+                        sendBridgeCommand(
+                            type = COMMAND_SET_REPEAT,
+                            value = command.mode.toWireValue(),
+                        )
+                    }
                 }
                 TrackRepeatCommand.FallbackRestartTrack -> {
                     sendBridgeCommand(type = COMMAND_RESTART_TRACK)
@@ -760,7 +1070,7 @@ class WebPlayerController(
             applyRepeatSnapshotLocked(out.snapshot)
             out to out.snapshot.targetCount
         }
-        executeRepeatCommands(output.commands)
+        executeRepeatCommands(output.commands, isExplicitUserAction = true)
         scope.launch {
             settingsRepository.setDefaultRepeatCount(newTarget)
         }
@@ -863,12 +1173,15 @@ class WebPlayerController(
 
     companion object {
         const val SPOTIFY_WEB_PLAYER_URL = "https://open.spotify.com/"
+        const val SPOTIFY_LOGIN_URL = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
         const val WEB_EXTENSION_URI = "resource://android/assets/scify_web_bridge/"
         const val WEB_EXTENSION_ID = "scify-web-bridge@scify.local"
         const val WEB_EXTENSION_NATIVE_APP = "scify_bridge"
 
         private const val WEB_AD_MEDIA_ID = "spotify:ad:web"
         private const val BRIDGE_PRIORITY_WINDOW_MS = 3_000L
+        private const val REPEAT_COMMAND_COOLDOWN_MS = 1_200L
+        private const val PROCESS_RECOVERY_COOLDOWN_MS = 5_000L
 
         private const val COMMAND_SET_SHUFFLE = "setShuffle"
         private const val COMMAND_SET_REPEAT = "setRepeat"

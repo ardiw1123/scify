@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +18,7 @@ import io.github.ardiw1123.scify.ScifyApplication
 import io.github.ardiw1123.scify.di.ScifyAppContainer
 import io.github.ardiw1123.scify.domain.model.DiagnosticAction
 import io.github.ardiw1123.scify.domain.model.SignalSource
+import io.github.ardiw1123.scify.domain.model.WebPlayerDisplayMode
 import io.github.ardiw1123.scify.service.ScifyForegroundService
 import io.github.ardiw1123.scify.service.WebPlayerForegroundService
 import io.github.ardiw1123.scify.ui.ScifyTestTags
@@ -138,35 +140,67 @@ class WebPlayerE2ETest {
     fun webPlayerBridgeShuffleRepeatAdMuteAndNavigationPersistence() {
         val controller = container.webPlayerController
 
-        // Scenario 1: Open Player tab, load local mock page, wait for controlsAvailable == true.
+        // Scenario 1: Open Player tab, load unauthenticated mock page, verify AuthGate.
         waitForTag(ScifyTestTags.NAV_PLAYER, timeoutMs = 10_000L)
         composeRule.onNodeWithTag(ScifyTestTags.NAV_PLAYER).performClick()
         waitForTag(ScifyTestTags.PLAYER_SCREEN, timeoutMs = 10_000L)
+        waitForTag(ScifyTestTags.PLAYER_AUTH_GATE, timeoutMs = 10_000L)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_AUTH_GATE).assertIsDisplayed()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             controller.loadCustomUrlForTest(mockServer.playerUrl)
         }
 
         assertTrue(
-            "Timed out waiting for controlsAvailable == true; state=${controller.uiState.value}, mock=${mockServer.currentState()}",
+            "Timed out waiting for bridgeConnected == true; state=${controller.uiState.value}, mock=${mockServer.currentState()}",
             E2ETestHelpers.waitUntil(timeoutMs = 30_000L, pollIntervalMs = 50L) {
-                controller.uiState.value.controlsAvailable && controller.uiState.value.bridgeConnected
+                controller.uiState.value.bridgeConnected && mockServer.currentState().seq >= 1L
             },
         )
-        assertTrue(
-            "Expected Track 1 to be loaded initially; state=${controller.uiState.value}",
-            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 50L) {
-                controller.uiState.value.title == "Track 1" && controller.uiState.value.isPlaying
-            },
-        )
+        assertEquals(WebPlayerDisplayMode.AuthGate, controller.uiState.value.displayMode)
+        assertFalse(controller.uiState.value.isLoggedIn)
+        assertFalse(controller.uiState.value.controlsAvailable)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_AUTH_GATE).assertIsDisplayed()
 
-        // Scenario 2: Shuffle toggle ON -> OFF.
+        // Scenario 2: Tap Login CTA -> LoginWebView opens with read-only address bar -> mock login auto-transitions to NativeDashboard.
+        waitForTag(ScifyTestTags.PLAYER_LOGIN_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGIN_BTN).performScrollTo().performClick()
+        assertTrue(
+            "Expected displayMode == LoginWebView; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.displayMode == WebPlayerDisplayMode.LoginWebView
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_LOGIN_CANCEL_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGIN_CANCEL_BTN).assertIsDisplayed()
+        waitForTag(ScifyTestTags.PLAYER_ADDRESS_BAR)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_ADDRESS_BAR).assertIsDisplayed()
+
+        mockServer.enqueueCommand("login")
+        assertTrue(
+            "Timed out waiting for auto-transition to NativeDashboard after login; state=${controller.uiState.value}, mock=${mockServer.currentState()}",
+            E2ETestHelpers.waitUntil(timeoutMs = 10_000L, pollIntervalMs = 50L) {
+                val state = controller.uiState.value
+                state.displayMode == WebPlayerDisplayMode.NativeDashboard &&
+                    state.isLoggedIn &&
+                    state.controlsAvailable &&
+                    state.title == "Track 1" &&
+                    state.isPlaying
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_DASHBOARD)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_DASHBOARD).assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_NOW_PLAYING_CARD).assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_CONNECT_HINT).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_OPEN_SPOTIFY_BTN).performScrollTo().assertIsDisplayed()
+
+        // Scenario 3: Shuffle toggle ON -> OFF while GeckoView is hidden.
         assertFalse(
             "Expected shuffle to start disabled",
             controller.uiState.value.shuffleEnabled,
         )
         waitForTag(ScifyTestTags.PLAYER_SHUFFLE_BTN)
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_SHUFFLE_BTN).performClick()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_SHUFFLE_BTN).performScrollTo().performClick()
         assertTrue(
             "Shuffle did not turn ON; state=${controller.uiState.value}, mock=${mockServer.currentState()}",
             E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
@@ -174,7 +208,7 @@ class WebPlayerE2ETest {
             },
         )
 
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_SHUFFLE_BTN).performClick()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_SHUFFLE_BTN).performScrollTo().performClick()
         assertTrue(
             "Shuffle did not turn OFF; state=${controller.uiState.value}, mock=${mockServer.currentState()}",
             E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
@@ -182,7 +216,7 @@ class WebPlayerE2ETest {
             },
         )
 
-        // Scenario 3: Repeat count 2 -> 3, play 1/3 -> wrap 2/3 -> wrap 3/3 -> Track 2 & repeatEnabled == false.
+        // Scenario 4: Repeat count 2 -> 3, play 1/3 -> wrap 2/3 -> wrap 3/3 -> Track 2 & repeatEnabled == false.
         assertTrue(
             "Expected initial repeatTargetCount == 2; state=${controller.uiState.value}",
             E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
@@ -191,7 +225,7 @@ class WebPlayerE2ETest {
         )
 
         waitForTag(ScifyTestTags.PLAYER_REPEAT_INCREMENT_BTN)
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_INCREMENT_BTN).performClick()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_INCREMENT_BTN).performScrollTo().performClick()
         assertTrue(
             "repeatTargetCount did not increment to 3; state=${controller.uiState.value}",
             E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
@@ -200,7 +234,7 @@ class WebPlayerE2ETest {
         )
 
         waitForTag(ScifyTestTags.PLAYER_REPEAT_BTN)
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_BTN).performClick()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_BTN).performScrollTo().performClick()
         assertTrue(
             "Repeat did not reach 1/3 with DOM repeat-track enabled; state=${controller.uiState.value}, mock=${mockServer.currentState()}",
             E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
@@ -212,7 +246,7 @@ class WebPlayerE2ETest {
             },
         )
         waitForTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS)
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS).assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS).performScrollTo().assertIsDisplayed()
 
         // End of play 1/3 -> wraps to Track 1 (2/3) while DOM repeat stays "mixed".
         simulateEndOfTrack(controller, expectedNearEndMs = 175_000L)
@@ -227,7 +261,7 @@ class WebPlayerE2ETest {
                     mockServer.currentState().repeatAriaChecked == "mixed"
             },
         )
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS).assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS).performScrollTo().assertIsDisplayed()
 
         // End of play 2/3 -> wraps to Track 1 (3/3) and switches DOM repeat back to "false" (off).
         simulateEndOfTrack(controller, expectedNearEndMs = 175_000L)
@@ -242,7 +276,7 @@ class WebPlayerE2ETest {
                     mockServer.currentState().repeatAriaChecked == "false"
             },
         )
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS).assertIsDisplayed()
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS).performScrollTo().assertIsDisplayed()
 
         // End of play 3/3 -> advances to Track 2 and clears repeatEnabled.
         simulateEndOfTrack(controller, expectedNearEndMs = 175_000L)
@@ -256,7 +290,7 @@ class WebPlayerE2ETest {
         assertEquals("Track 2", controller.uiState.value.title)
         assertFalse(controller.uiState.value.repeatEnabled)
 
-        // Scenario 4: Ad mute <= 500 ms, audio restore <= 2000 ms, diagnostic logged with SignalSource.WebPlayer.
+        // Scenario 5: Ad mute <= 500 ms, audio restore <= 2000 ms, diagnostic logged with SignalSource.WebPlayer while hidden.
         waitForTag(ScifyTestTags.PLAYER_AUTOMUTE_BTN)
         assertTrue(
             "WebPlayer auto-mute must be enabled; state=${controller.uiState.value}",
@@ -309,7 +343,45 @@ class WebPlayerE2ETest {
             },
         )
 
-        // Scenario 5: Navigate Player -> Home -> Player and verify bridge and service lifecycle.
+        // Scenario 5b: Remote Spotify Connect hint appears on remoteOn and clears on remoteOff.
+        mockServer.enqueueCommand("remoteOn")
+        assertTrue(
+            "Expected isRemoteConnectPlayback == true; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.isRemoteConnectPlayback
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_REMOTE_DEVICE_HINT)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REMOTE_DEVICE_HINT).performScrollTo().assertIsDisplayed()
+        mockServer.enqueueCommand("remoteOff")
+        assertTrue(
+            "Expected isRemoteConnectPlayback == false; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                !controller.uiState.value.isRemoteConnectPlayback
+            },
+        )
+
+        // Scenario 6: Toggle ManualWebView ON and OFF without disconnecting bridge.
+        waitForTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN).performScrollTo().performClick()
+        assertTrue(
+            "Expected displayMode == ManualWebView with bridge connected; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.displayMode == WebPlayerDisplayMode.ManualWebView &&
+                    controller.uiState.value.bridgeConnected
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN).performClick()
+        assertTrue(
+            "Expected return to NativeDashboard with bridge connected; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.displayMode == WebPlayerDisplayMode.NativeDashboard &&
+                    controller.uiState.value.bridgeConnected
+            },
+        )
+
+        // Scenario 7: Navigate Player -> Home -> Player and verify bridge and service lifecycle.
         waitForTag(ScifyTestTags.NAV_HOME)
         composeRule.onNodeWithTag(ScifyTestTags.NAV_HOME).performClick()
         waitForTag(ScifyTestTags.HOME_SCREEN)
@@ -318,6 +390,7 @@ class WebPlayerE2ETest {
             "WebPlayer bridge disconnected while visiting Home; state=${controller.uiState.value}",
             controller.uiState.value.bridgeConnected,
         )
+        assertEquals(WebPlayerDisplayMode.NativeDashboard, controller.uiState.value.displayMode)
         assertTrue(
             "WebPlayerForegroundService should remain running while on Home",
             E2ETestHelpers.waitUntil(timeoutMs = 3_000L, pollIntervalMs = 50L) {
@@ -331,12 +404,13 @@ class WebPlayerE2ETest {
 
         waitForTag(ScifyTestTags.NAV_PLAYER)
         composeRule.onNodeWithTag(ScifyTestTags.NAV_PLAYER).performClick()
-        waitForTag(ScifyTestTags.PLAYER_SCREEN)
+        waitForTag(ScifyTestTags.PLAYER_DASHBOARD)
 
         assertTrue(
             "WebPlayer bridge disconnected after returning to Player; state=${controller.uiState.value}",
             controller.uiState.value.bridgeConnected,
         )
+        assertEquals(WebPlayerDisplayMode.NativeDashboard, controller.uiState.value.displayMode)
         assertTrue(
             "WebPlayerForegroundService should still be running after returning to Player",
             isServiceRunning(WebPlayerForegroundService::class.java.name),
@@ -345,6 +419,22 @@ class WebPlayerE2ETest {
             "ScifyForegroundService must not start automatically after returning to Player",
             isServiceRunning(ScifyForegroundService::class.java.name),
         )
+
+        // Scenario 8: Log out and clear session returns cleanly to AuthGate.
+        waitForTag(ScifyTestTags.PLAYER_LOGOUT_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGOUT_BTN).performScrollTo().performClick()
+        waitForTag(ScifyTestTags.PLAYER_LOGOUT_CONFIRM_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGOUT_CONFIRM_BTN).performClick()
+        assertTrue(
+            "Expected logout to return to AuthGate; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.displayMode == WebPlayerDisplayMode.AuthGate &&
+                    !controller.uiState.value.isLoggedIn &&
+                    !controller.uiState.value.initialized
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_AUTH_GATE)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_AUTH_GATE).assertIsDisplayed()
     }
 
     private fun simulateEndOfTrack(
@@ -380,6 +470,7 @@ class WebPlayerE2ETest {
 
     private data class MockPlayerState(
         val seq: Long = 0L,
+        val loggedIn: Boolean = false,
         val repeatAriaChecked: String = "false",
         val shuffleEnabled: Boolean = false,
         val title: String = "",
@@ -511,6 +602,7 @@ class WebPlayerE2ETest {
             }
             val incoming = MockPlayerState(
                 seq = params["seq"]?.toLongOrNull() ?: 0L,
+                loggedIn = params["loggedIn"].toBoolean(),
                 repeatAriaChecked = params["repeat"] ?: "false",
                 shuffleEnabled = params["shuffle"].toBoolean(),
                 title = params["title"].orEmpty(),

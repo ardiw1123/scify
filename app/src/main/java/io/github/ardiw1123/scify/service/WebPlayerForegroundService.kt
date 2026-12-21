@@ -13,6 +13,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 class WebPlayerForegroundService : LifecycleService() {
 
     private var mediaSession: MediaSession? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var stopping = false
     private var lastNotificationKey: NotificationKey? = null
     private var lastMetadataKey: MediaMetadataKey? = null
@@ -44,6 +46,7 @@ class WebPlayerForegroundService : LifecycleService() {
         mediaSession = session
 
         val initialState = controller.uiState.value
+        syncWakeLock(initialState.isPlaying)
         val nowElapsedMs = SystemClock.elapsedRealtime()
         lastMetadataKey = MediaMetadataKey.from(initialState)
         updateMediaMetadata(session, initialState)
@@ -97,6 +100,7 @@ class WebPlayerForegroundService : LifecycleService() {
 
     override fun onDestroy() {
         stopping = true
+        releaseWakeLock()
         mediaSession?.isActive = false
         mediaSession?.release()
         mediaSession = null
@@ -108,9 +112,34 @@ class WebPlayerForegroundService : LifecycleService() {
             return
         }
         stopping = true
+        releaseWakeLock()
         controller.stopSession()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun syncWakeLock(isPlaying: Boolean) {
+        if (isPlaying && !stopping) {
+            val lock = wakeLock ?: run {
+                val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+                pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
+                    setReferenceCounted(false)
+                    wakeLock = this
+                }
+            }
+            if (!lock.isHeld) {
+                runCatching { lock.acquire(WAKE_LOCK_TIMEOUT_MS) }
+            }
+        } else {
+            releaseWakeLock()
+        }
+    }
+
+    private fun releaseWakeLock() {
+        val lock = wakeLock ?: return
+        if (lock.isHeld) {
+            runCatching { lock.release() }
+        }
     }
 
     private fun createMediaSession(controller: WebPlayerController): MediaSession {
@@ -145,6 +174,7 @@ class WebPlayerForegroundService : LifecycleService() {
     }
 
     private fun syncMediaSessionAndNotification(session: MediaSession, state: WebPlayerUiState) {
+        syncWakeLock(state.isPlaying)
         val metadataKey = MediaMetadataKey.from(state)
         if (metadataKey != lastMetadataKey) {
             lastMetadataKey = metadataKey
@@ -381,6 +411,8 @@ class WebPlayerForegroundService : LifecycleService() {
         const val ACTION_STOP = "io.github.ardiw1123.scify.action.WEB_PLAYER_STOP"
 
         private const val MEDIA_SESSION_TAG = "ScifyWebPlayer"
+        private const val WAKE_LOCK_TAG = "scify:webplayer_playback"
+        private const val WAKE_LOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L
         private const val POSITION_JUMP_THRESHOLD_MS = 3_000L
         private const val REQUEST_CODE_OPEN_APP = 200
         private const val REQUEST_CODE_PREVIOUS = 201

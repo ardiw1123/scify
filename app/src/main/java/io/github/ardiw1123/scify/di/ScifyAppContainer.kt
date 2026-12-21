@@ -12,6 +12,7 @@ import io.github.ardiw1123.scify.platform.oem.OemBatteryIntents
 import io.github.ardiw1123.scify.platform.permission.AndroidPermissionChecker
 import io.github.ardiw1123.scify.platform.permission.PermissionChecker
 import io.github.ardiw1123.scify.platform.spotify.SpotifySessionBridge
+import io.github.ardiw1123.scify.platform.update.AppUpdateChecker
 import io.github.ardiw1123.scify.platform.webplayer.WebPlayerController
 import io.github.ardiw1123.scify.runtime.ProtectionCoordinator
 import io.github.ardiw1123.scify.service.ScifyForegroundService
@@ -29,6 +30,7 @@ open class ScifyAppContainer(
     val oemBatteryIntents: OemBatteryIntents = OemBatteryIntents(appContext),
     val volumeController: VolumeController = AndroidAudioVolumeController(appContext, clock),
     val spotifyBridge: SpotifySessionBridge = SpotifySessionBridge(appContext),
+    val appUpdateChecker: AppUpdateChecker = AppUpdateChecker(),
     val coordinatorScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) {
     open val protectionCoordinator: ProtectionCoordinator by lazy {
