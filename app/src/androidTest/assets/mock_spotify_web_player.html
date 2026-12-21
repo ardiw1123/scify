@@ -49,61 +49,77 @@
   </style>
 </head>
 <body>
-  <div id="ad-slot" data-scify-ad="false" class="panel">
-    <span id="ad-label">Playback: Track</span>
-  </div>
+  <div id="auth-state" data-scify-logged-in="false"></div>
 
-  <div class="panel meta">
-    <div>Title: <span data-testid="context-item-info-title">Track 1</span></div>
-    <div>Artist: <span data-testid="context-item-info-subtitles">Artist 1</span></div>
-    <div>
-      Position: <span data-testid="playback-position">0:10</span> /
-      <span data-testid="playback-duration">3:00</span>
-    </div>
-  </div>
+  <div id="auth-root"></div>
+  <div id="player-root"></div>
 
-  <div class="panel">
-    <div class="row">
-      <button
-        type="button"
-        data-testid="control-button-shuffle"
-        aria-label="Shuffle"
-        aria-checked="false"
-      >Shuffle: OFF</button>
-      <button
-        type="button"
-        data-testid="control-button-skip-back"
-        aria-label="Previous"
-      >Prev</button>
-      <button
-        type="button"
-        data-testid="control-button-playpause"
-        aria-label="Pause"
-      >Pause</button>
-      <button
-        type="button"
-        data-testid="control-button-skip-forward"
-        aria-label="Next"
-      >Next</button>
-      <button
-        type="button"
-        data-testid="control-button-repeat"
-        aria-label="Repeat"
-        aria-checked="false"
-      >Repeat: OFF</button>
+  <template id="login-template">
+    <div id="login-panel" class="panel">
+      <div>Spotify Web Login Mock</div>
+      <div class="row">
+        <button type="button" data-testid="login-button" id="btn-mock-login">Log in</button>
+      </div>
     </div>
-  </div>
+  </template>
 
-  <div class="panel">
-    <div>Test harness controls</div>
-    <div class="row">
-      <button type="button" id="btn-seek-near-end">Seek Near End</button>
-      <button type="button" id="btn-finish-track">Finish Track</button>
-      <button type="button" id="btn-wrap-start">Wrap To Start</button>
-      <button type="button" id="btn-toggle-ad">Toggle Ad</button>
-      <button type="button" id="btn-reset">Reset</button>
+  <template id="player-template">
+    <div id="ad-slot" data-scify-ad="false" class="panel">
+      <span id="ad-label">Playback: Track</span>
     </div>
-  </div>
+
+    <div class="panel meta">
+      <div>Title: <span data-testid="context-item-info-title">Track 1</span></div>
+      <div>Artist: <span data-testid="context-item-info-subtitles">Artist 1</span></div>
+      <div>
+        Position: <span data-testid="playback-position">0:10</span> /
+        <span data-testid="playback-duration">3:00</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <button
+          type="button"
+          data-testid="control-button-shuffle"
+          aria-label="Shuffle"
+          aria-checked="false"
+        >Shuffle: OFF</button>
+        <button
+          type="button"
+          data-testid="control-button-skip-back"
+          aria-label="Previous"
+        >Prev</button>
+        <button
+          type="button"
+          data-testid="control-button-playpause"
+          aria-label="Pause"
+        >Pause</button>
+        <button
+          type="button"
+          data-testid="control-button-skip-forward"
+          aria-label="Next"
+        >Next</button>
+        <button
+          type="button"
+          data-testid="control-button-repeat"
+          aria-label="Repeat"
+          aria-checked="false"
+        >Repeat: OFF</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div>Test harness controls</div>
+      <div class="row">
+        <button type="button" id="btn-seek-near-end">Seek Near End</button>
+        <button type="button" id="btn-finish-track">Finish Track</button>
+        <button type="button" id="btn-wrap-start">Wrap To Start</button>
+        <button type="button" id="btn-toggle-ad">Toggle Ad</button>
+        <button type="button" id="btn-reset">Reset</button>
+      </div>
+    </div>
+  </template>
 
   <script>
     (() => {
@@ -113,18 +129,13 @@
       ];
       const AD_INFO = { title: "Advertisement", artist: "Spotify", durationSec: 30, positionSec: 5 };
 
-      const adSlotEl = document.getElementById("ad-slot");
-      const adLabelEl = document.getElementById("ad-label");
-      const titleEl = document.querySelector('[data-testid="context-item-info-title"]');
-      const artistEl = document.querySelector('[data-testid="context-item-info-subtitles"]');
-      const positionEl = document.querySelector('[data-testid="playback-position"]');
-      const durationEl = document.querySelector('[data-testid="playback-duration"]');
-      const shuffleBtn = document.querySelector('[data-testid="control-button-shuffle"]');
-      const repeatBtn = document.querySelector('[data-testid="control-button-repeat"]');
-      const playPauseBtn = document.querySelector('[data-testid="control-button-playpause"]');
-      const skipForwardBtn = document.querySelector('[data-testid="control-button-skip-forward"]');
-      const skipBackBtn = document.querySelector('[data-testid="control-button-skip-back"]');
+      const authStateEl = document.getElementById("auth-state");
+      const authRootEl = document.getElementById("auth-root");
+      const playerRootEl = document.getElementById("player-root");
+      const loginTemplate = document.getElementById("login-template");
+      const playerTemplate = document.getElementById("player-template");
 
+      let loggedIn = false;
       let trackIndex = 0;
       let positionSec = 10;
       let isPlaying = true;
@@ -134,6 +145,18 @@
       let isAd = false;
       let savedTrackSnapshot = null;
       let reportSeq = 0;
+
+      let adSlotEl = null;
+      let adLabelEl = null;
+      let titleEl = null;
+      let artistEl = null;
+      let positionEl = null;
+      let durationEl = null;
+      let shuffleBtn = null;
+      let repeatBtn = null;
+      let playPauseBtn = null;
+      let skipForwardBtn = null;
+      let skipBackBtn = null;
 
       function formatTime(totalSec) {
         const clamped = Math.max(0, Math.floor(totalSec));
@@ -146,7 +169,95 @@
         return TRACKS[trackIndex] || TRACKS[0];
       }
 
+      function clearPlayerRefs() {
+        adSlotEl = null;
+        adLabelEl = null;
+        titleEl = null;
+        artistEl = null;
+        positionEl = null;
+        durationEl = null;
+        shuffleBtn = null;
+        repeatBtn = null;
+        playPauseBtn = null;
+        skipForwardBtn = null;
+        skipBackBtn = null;
+      }
+
+      function mountLogin() {
+        playerRootEl.innerHTML = "";
+        clearPlayerRefs();
+        authRootEl.innerHTML = "";
+        authRootEl.appendChild(loginTemplate.content.cloneNode(true));
+        const loginBtn = document.getElementById("btn-mock-login");
+        if (loginBtn) {
+          loginBtn.addEventListener("click", () => setLoggedIn(true));
+        }
+      }
+
+      function mountPlayer() {
+        authRootEl.innerHTML = "";
+        playerRootEl.innerHTML = "";
+        playerRootEl.appendChild(playerTemplate.content.cloneNode(true));
+
+        adSlotEl = document.getElementById("ad-slot");
+        adLabelEl = document.getElementById("ad-label");
+        titleEl = document.querySelector('[data-testid="context-item-info-title"]');
+        artistEl = document.querySelector('[data-testid="context-item-info-subtitles"]');
+        positionEl = document.querySelector('[data-testid="playback-position"]');
+        durationEl = document.querySelector('[data-testid="playback-duration"]');
+        shuffleBtn = document.querySelector('[data-testid="control-button-shuffle"]');
+        repeatBtn = document.querySelector('[data-testid="control-button-repeat"]');
+        playPauseBtn = document.querySelector('[data-testid="control-button-playpause"]');
+        skipForwardBtn = document.querySelector('[data-testid="control-button-skip-forward"]');
+        skipBackBtn = document.querySelector('[data-testid="control-button-skip-back"]');
+
+        shuffleBtn.addEventListener("click", () => {
+          shuffleEnabled = !shuffleEnabled;
+          updateAndReport();
+        });
+
+        repeatBtn.addEventListener("click", () => {
+          if (repeatAriaChecked === "false") {
+            repeatAriaChecked = "true";
+          } else if (repeatAriaChecked === "true") {
+            repeatAriaChecked = "mixed";
+          } else {
+            repeatAriaChecked = "false";
+          }
+          updateAndReport();
+        });
+
+        playPauseBtn.addEventListener("click", () => {
+          isPlaying = !isPlaying;
+          updateAndReport();
+        });
+
+        skipForwardBtn.addEventListener("click", () => {
+          advanceToNextTrack();
+        });
+
+        skipBackBtn.addEventListener("click", () => {
+          if (positionSec > 3) {
+            positionSec = 0;
+          } else {
+            trackIndex = Math.max(0, trackIndex - 1);
+            positionSec = 0;
+          }
+          updateAndReport();
+        });
+
+        document.getElementById("btn-seek-near-end").addEventListener("click", seekNearEnd);
+        document.getElementById("btn-finish-track").addEventListener("click", finishTrack);
+        document.getElementById("btn-wrap-start").addEventListener("click", wrapToStart);
+        document.getElementById("btn-toggle-ad").addEventListener("click", () => setAdActive(!isAd));
+        document.getElementById("btn-reset").addEventListener("click", resetPlayer);
+      }
+
       function render() {
+        authStateEl.setAttribute("data-scify-logged-in", loggedIn ? "true" : "false");
+        if (!loggedIn || !playPauseBtn) {
+          return;
+        }
         const track = currentTrack();
         adSlotEl.setAttribute("data-scify-ad", isAd ? "true" : "false");
         adLabelEl.textContent = isAd ? "Playback: Advertisement" : "Playback: Track";
@@ -182,13 +293,14 @@
       function reportState() {
         const params = new URLSearchParams({
           seq: String(++reportSeq),
+          loggedIn: String(loggedIn),
           repeat: repeatAriaChecked,
           shuffle: String(shuffleEnabled),
-          title: titleEl.textContent || "",
-          artist: artistEl.textContent || "",
+          title: titleEl ? (titleEl.textContent || "") : "",
+          artist: artistEl ? (artistEl.textContent || "") : "",
           pos: String(isAd ? AD_INFO.positionSec : positionSec),
           ad: String(isAd),
-          playing: String(isPlaying),
+          playing: String(loggedIn && isPlaying),
           t: String(Date.now()),
         });
         fetch(`/report?${params.toString()}`, { cache: "no-store" }).catch(() => {});
@@ -199,7 +311,23 @@
         reportState();
       }
 
+      function setLoggedIn(nextLoggedIn) {
+        const target = Boolean(nextLoggedIn);
+        if (target === loggedIn && ((target && playPauseBtn) || (!target && !playPauseBtn))) {
+          updateAndReport();
+          return;
+        }
+        loggedIn = target;
+        if (loggedIn) {
+          mountPlayer();
+        } else {
+          mountLogin();
+        }
+        updateAndReport();
+      }
+
       function advanceToNextTrack() {
+        if (!loggedIn) return;
         isAd = false;
         savedTrackSnapshot = null;
         trackIndex = (trackIndex + 1) % TRACKS.length;
@@ -208,7 +336,7 @@
       }
 
       function seekNearEnd() {
-        if (isAd) {
+        if (!loggedIn || isAd) {
           return;
         }
         const track = currentTrack();
@@ -217,7 +345,7 @@
       }
 
       function wrapToStart() {
-        if (isAd) {
+        if (!loggedIn || isAd) {
           return;
         }
         positionSec = 0;
@@ -225,7 +353,7 @@
       }
 
       function finishTrack() {
-        if (isAd) {
+        if (!loggedIn || isAd) {
           return;
         }
         if (repeatAriaChecked === "mixed") {
@@ -236,6 +364,7 @@
       }
 
       function setAdActive(active) {
+        if (!loggedIn) return;
         const nextAd = Boolean(active);
         if (nextAd === isAd) {
           reportState();
@@ -268,49 +397,14 @@
         updateAndReport();
       }
 
-      shuffleBtn.addEventListener("click", () => {
-        shuffleEnabled = !shuffleEnabled;
-        updateAndReport();
-      });
-
-      repeatBtn.addEventListener("click", () => {
-        if (repeatAriaChecked === "false") {
-          repeatAriaChecked = "true";
-        } else if (repeatAriaChecked === "true") {
-          repeatAriaChecked = "mixed";
-        } else {
-          repeatAriaChecked = "false";
-        }
-        updateAndReport();
-      });
-
-      playPauseBtn.addEventListener("click", () => {
-        isPlaying = !isPlaying;
-        updateAndReport();
-      });
-
-      skipForwardBtn.addEventListener("click", () => {
-        advanceToNextTrack();
-      });
-
-      skipBackBtn.addEventListener("click", () => {
-        if (positionSec > 3) {
-          positionSec = 0;
-        } else {
-          trackIndex = Math.max(0, trackIndex - 1);
-          positionSec = 0;
-        }
-        updateAndReport();
-      });
-
-      document.getElementById("btn-seek-near-end").addEventListener("click", seekNearEnd);
-      document.getElementById("btn-finish-track").addEventListener("click", finishTrack);
-      document.getElementById("btn-wrap-start").addEventListener("click", wrapToStart);
-      document.getElementById("btn-toggle-ad").addEventListener("click", () => setAdActive(!isAd));
-      document.getElementById("btn-reset").addEventListener("click", resetPlayer);
-
       function handleServerCommand(cmd) {
         switch (cmd) {
+          case "login":
+            setLoggedIn(true);
+            break;
+          case "logout":
+            setLoggedIn(false);
+            break;
           case "seekNearEnd":
             seekNearEnd();
             break;
@@ -364,6 +458,7 @@
         }
       }
 
+      mountLogin();
       updateAndReport();
       pollCommands();
     })();
