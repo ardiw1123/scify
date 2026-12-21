@@ -30,6 +30,7 @@ object WebPlayerBridgeParser {
         val repeatMode: String = "off",
         val controlsAvailable: Boolean = false,
         val repeatControlAvailable: Boolean = false,
+        val isLoggedIn: Boolean = false,
     )
 
     fun parseSnapshotJson(rawJson: String): WebPlaybackSnapshot? {
@@ -61,6 +62,7 @@ object WebPlayerBridgeParser {
             repeatMode = mapRepeatMode(dto.repeatMode),
             controlsAvailable = dto.controlsAvailable,
             repeatControlAvailable = dto.repeatControlAvailable,
+            isLoggedIn = dto.isLoggedIn,
         )
     }
 

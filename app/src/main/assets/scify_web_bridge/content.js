@@ -276,6 +276,26 @@
     return false;
   }
 
+  function detectLoggedIn(controlsAvailable) {
+    const markerEl = document.querySelector("[data-scify-logged-in]");
+    if (markerEl) {
+      return markerEl.getAttribute("data-scify-logged-in") === "true";
+    }
+    if (document.querySelector('[data-testid="login-button"]') !== null) {
+      return false;
+    }
+    if (controlsAvailable) {
+      return true;
+    }
+    return Boolean(
+      queryFirst([
+        '[data-testid="user-widget-link"]',
+        '[data-testid="user-widget-avatar"]',
+        '[data-testid="now-playing-bar"]',
+      ]),
+    );
+  }
+
   function collectSnapshot() {
     const shuffleBtn = getShuffleButton();
     const repeatBtn = getRepeatButton();
@@ -287,6 +307,7 @@
     const repeatControlAvailable = isElementEnabled(repeatBtn);
     const isPlaying = readIsPlaying(playPauseBtn);
     const isAd = detectAd(title, artist);
+    const isLoggedIn = detectLoggedIn(controlsAvailable);
 
     return {
       type: "snapshot",
@@ -301,6 +322,7 @@
       repeatMode: readRepeatMode(repeatBtn),
       controlsAvailable,
       repeatControlAvailable,
+      isLoggedIn,
     };
   }
 
@@ -473,6 +495,7 @@
         "aria-pressed",
         "data-repeat-mode",
         "data-scify-ad",
+        "data-scify-logged-in",
       ],
     });
   }

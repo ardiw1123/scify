@@ -160,4 +160,38 @@ class WebPlayerBridgeParserTest {
         assertEquals("restartTrack", restartJson["type"]?.jsonPrimitive?.content)
         assertEquals(0L, restartJson["positionMs"]?.jsonPrimitive?.long)
     }
+
+    @Test
+    fun parsesIsLoggedInTrueEvenWithoutPlaybackControls() {
+        val raw = """
+            {
+              "type": "snapshot",
+              "isLoggedIn": true,
+              "controlsAvailable": false
+            }
+        """.trimIndent()
+
+        val parsed = WebPlayerBridgeParser.parseSnapshotJson(raw)
+
+        assertNotNull(parsed)
+        assertTrue(parsed!!.isLoggedIn)
+        assertFalse(parsed.controlsAvailable)
+    }
+
+    @Test
+    fun defaultsIsLoggedInToFalseWhenFieldOmitted() {
+        val raw = """
+            {
+              "type": "snapshot",
+              "title": "Track A",
+              "controlsAvailable": true
+            }
+        """.trimIndent()
+
+        val parsed = WebPlayerBridgeParser.parseSnapshotJson(raw)
+
+        assertNotNull(parsed)
+        assertFalse(parsed!!.isLoggedIn)
+        assertTrue(parsed.controlsAvailable)
+    }
 }
