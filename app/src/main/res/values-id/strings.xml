@@ -183,7 +183,6 @@
 
     <string name="settings_about_section">Tentang Scify</string>
     <string name="settings_version_format">Versi %1$s</string>
-    <string name="settings_view_source_btn">Lihat Kode Sumber di GitHub</string>
     <string name="settings_check_update_btn">Periksa Pembaruan</string>
     <string name="settings_update_checking">Memeriksa pembaruan...</string>
     <string name="settings_update_up_to_date_format">Kamu sudah memakai versi terbaru (%1$s).</string>
@@ -233,7 +232,6 @@
     <string name="player_auth_otp_tip_desc">Browser ini terisolasi dari Chrome dan sesi akun Google di ponsel. Kamu bisa memasukkan email Spotify lalu meminta kode verifikasi 6 digit dari Spotify agar tidak perlu mengetik sandi Google.</string>
     <string name="player_auth_privacy_title">Cakupan jembatan open-source</string>
     <string name="player_auth_privacy_desc">Skrip scify_web_bridge hanya berjalan di https://open.spotify.com/* dan tidak dimuat di accounts.spotify.com atau halaman login Google. Scify tidak punya server backend dan tidak menyimpan sandi.</string>
-    <string name="player_view_source_btn">Lihat Kode Sumber di GitHub</string>
     <string name="player_address_https_cd">Koneksi HTTPS</string>
     <string name="player_remote_device_hint">Pemutaran sedang aktif di perangkat lain. Pilih Scify Player di Spotify Connect atau ketuk Tampilkan Scify Player agar kontrol Shuffle dan Ulangi aktif.</string>
     <string name="player_logout_btn">Keluar / Hapus Sesi</string>

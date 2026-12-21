@@ -183,7 +183,6 @@
 
     <string name="settings_about_section">About Scify</string>
     <string name="settings_version_format">Version %1$s</string>
-    <string name="settings_view_source_btn">View Source on GitHub</string>
     <string name="settings_check_update_btn">Check for Update</string>
     <string name="settings_update_checking">Checking for updates...</string>
     <string name="settings_update_up_to_date_format">You are on the latest version (%1$s).</string>
@@ -233,7 +232,6 @@
     <string name="player_auth_otp_tip_desc">Because this browser is isolated from Chrome and your phone Google session, you can enter your Spotify email and request a 6-digit verification code from Spotify instead of typing your Google password.</string>
     <string name="player_auth_privacy_title">Open-source bridge scope</string>
     <string name="player_auth_privacy_desc">The scify_web_bridge script runs only on https://open.spotify.com/* and never loads on accounts.spotify.com or Google sign-in pages. Scify has no backend server and never collects passwords.</string>
-    <string name="player_view_source_btn">View Source on GitHub</string>
     <string name="player_address_https_cd">HTTPS connection</string>
     <string name="player_remote_device_hint">Playback is currently routed to another device. Pick Scify Player in Spotify Connect or tap Show Scify Player to enable Shuffle and Repeat controls.</string>
     <string name="player_logout_btn">Log Out / Clear Session</string>

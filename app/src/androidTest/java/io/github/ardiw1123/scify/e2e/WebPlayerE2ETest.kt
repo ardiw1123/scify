@@ -161,8 +161,6 @@ class WebPlayerE2ETest {
         assertFalse(controller.uiState.value.isLoggedIn)
         assertFalse(controller.uiState.value.controlsAvailable)
         composeRule.onNodeWithTag(ScifyTestTags.PLAYER_AUTH_GATE).assertIsDisplayed()
-        waitForTag(ScifyTestTags.PLAYER_SOURCE_LINK_BTN)
-        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_SOURCE_LINK_BTN).performScrollTo().assertIsDisplayed()
 
         // Scenario 2: Tap Login CTA -> LoginWebView opens with read-only address bar -> mock login auto-transitions to NativeDashboard.
         waitForTag(ScifyTestTags.PLAYER_LOGIN_BTN)

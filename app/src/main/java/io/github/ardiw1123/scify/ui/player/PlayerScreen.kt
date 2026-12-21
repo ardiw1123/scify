@@ -1,7 +1,5 @@
 package io.github.ardiw1123.scify.ui.player
 
-import android.content.Intent
-import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -419,7 +417,6 @@ private fun AuthGateContent(
     onReconnect: () -> Unit,
 ) {
     val extended = ScifyTheme.extendedColors
-    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -543,31 +540,10 @@ private fun AuthGateContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                ScifyPillButton(
-                    text = stringResource(R.string.player_view_source_btn),
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(BRIDGE_MANIFEST_GITHUB_URL),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    },
-                    variant = ScifyButtonVariant.Tonal,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(ScifyTestTags.PLAYER_SOURCE_LINK_BTN),
-                )
             }
         }
     }
 }
-
-private const val BRIDGE_MANIFEST_GITHUB_URL =
-    "https://github.com/ardiw1123/scify/blob/master/app/src/main/assets/scify_web_bridge/manifest.json"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

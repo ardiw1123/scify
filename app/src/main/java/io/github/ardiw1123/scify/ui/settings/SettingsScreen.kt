@@ -380,7 +380,6 @@ fun SettingsScreen(
                     ) {
                         SectionHeading(text = stringResource(R.string.settings_about_section))
                         ScifyCard {
-                            val context = LocalContext.current
                             Text(
                                 text = stringResource(
                                     R.string.settings_version_format,
@@ -404,21 +403,6 @@ fun SettingsScreen(
                                     enabled = updateState !is UpdateUiState.Checking,
                                     variant = ScifyButtonVariant.Primary,
                                     modifier = Modifier.testTag(ScifyTestTags.SETTINGS_CHECK_UPDATE_BTN),
-                                )
-                                ScifyPillButton(
-                                    text = stringResource(R.string.settings_view_source_btn),
-                                    onClick = {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(
-                                                    Intent.ACTION_VIEW,
-                                                    Uri.parse("https://github.com/ardiw1123/scify"),
-                                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                            )
-                                        }
-                                    },
-                                    variant = ScifyButtonVariant.Secondary,
-                                    modifier = Modifier.testTag(ScifyTestTags.SETTINGS_SOURCE_LINK_BTN),
                                 )
                             }
 
