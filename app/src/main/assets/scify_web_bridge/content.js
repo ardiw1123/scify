@@ -1,6 +1,9 @@
 (() => {
-  const POLL_INTERVAL_MS = 400;
-  const MUTATION_DEBOUNCE_MS = 50;
+  const POLL_INTERVAL_MS = 1000;
+  const MUTATION_DEBOUNCE_MS = 120;
+  const SNAPSHOT_MIN_POSITION_INTERVAL_MS = 800;
+  const POSITION_JUMP_THRESHOLD_MS = 2000;
+  const NEAR_END_FAST_WINDOW_MS = 10000;
   const REPEAT_STEP_DELAY_MS = 260;
   const SHUFFLE_STEP_DELAY_MS = 260;
   const BUILT_IN_AD_TITLES = new Set([
@@ -17,6 +20,11 @@
   let pendingRepeatTarget = null;
   let shuffleStepTimer = null;
   let pendingShuffleTarget = null;
+  let observer = null;
+  let observedRoot = null;
+  let lastSnapshotStateKey = "";
+  let lastSnapshotPositionMs = -1;
+  let lastEmitTimestampMs = 0;
 
   function connectBridgePort() {
     if (bridgePort) {
@@ -418,13 +426,62 @@
     };
   }
 
-  function emitSnapshot() {
+  function buildSnapshotStateKey(snapshot) {
+    return [
+      snapshot.title,
+      snapshot.artist,
+      snapshot.durationMs,
+      snapshot.isPlaying,
+      snapshot.isAd,
+      snapshot.shuffleEnabled,
+      snapshot.repeatMode,
+      snapshot.controlsAvailable,
+      snapshot.shuffleControlAvailable,
+      snapshot.repeatControlAvailable,
+      snapshot.isLoggedIn,
+      snapshot.isRemoteConnectPlayback,
+    ].join("\u001f");
+  }
+
+  function shouldEmitSnapshot(snapshot, nowMs) {
+    const stateKey = buildSnapshotStateKey(snapshot);
+    if (stateKey !== lastSnapshotStateKey) {
+      return { emit: true, stateKey };
+    }
+    const posJump = Math.abs(snapshot.positionMs - lastSnapshotPositionMs);
+    if (posJump >= POSITION_JUMP_THRESHOLD_MS) {
+      return { emit: true, stateKey };
+    }
+    const nearEnd = snapshot.durationMs > 0 &&
+      (snapshot.durationMs - snapshot.positionMs) <= NEAR_END_FAST_WINDOW_MS;
+    if (nearEnd && snapshot.positionMs !== lastSnapshotPositionMs) {
+      return { emit: true, stateKey };
+    }
+    if ((nowMs - lastEmitTimestampMs) >= SNAPSHOT_MIN_POSITION_INTERVAL_MS) {
+      return { emit: true, stateKey };
+    }
+    return { emit: false, stateKey };
+  }
+
+  function emitSnapshot(force = false) {
+    ensureObserverBound();
     const port = connectBridgePort();
     if (!port) {
       return;
     }
+    const snapshot = collectSnapshot();
+    const nowMs = Date.now();
+    const decision = force
+      ? { emit: true, stateKey: buildSnapshotStateKey(snapshot) }
+      : shouldEmitSnapshot(snapshot, nowMs);
+    if (!decision.emit) {
+      return;
+    }
     try {
-      port.postMessage(collectSnapshot());
+      port.postMessage(snapshot);
+      lastSnapshotStateKey = decision.stateKey;
+      lastSnapshotPositionMs = snapshot.positionMs;
+      lastEmitTimestampMs = nowMs;
     } catch (_err) {
       bridgePort = null;
     }
@@ -459,12 +516,12 @@
       return;
     }
     if (readShuffleEnabled(shuffleBtn) === targetEnabled || remainingAttempts <= 0) {
-      emitSnapshot();
+      emitSnapshot(true);
       return;
     }
     shuffleBtn.click();
     if (readShuffleEnabled(shuffleBtn) === targetEnabled) {
-      emitSnapshot();
+      emitSnapshot(true);
       return;
     }
     if (remainingAttempts > 1) {
@@ -500,12 +557,12 @@
       return;
     }
     if (readRepeatMode(repeatBtn) === normalizedTarget || remainingAttempts <= 0) {
-      emitSnapshot();
+      emitSnapshot(true);
       return;
     }
     repeatBtn.click();
     if (readRepeatMode(repeatBtn) === normalizedTarget) {
-      emitSnapshot();
+      emitSnapshot(true);
       return;
     }
     if (remainingAttempts > 1) {
@@ -598,14 +655,28 @@
     }
   }
 
-  function startObserver() {
-    const target = document.body || document.documentElement;
-    if (!target || typeof MutationObserver === "undefined") {
+  function pickObserverTarget() {
+    if (document.querySelector("[data-scify-logged-in]") !== null) {
+      return document.body || document.documentElement;
+    }
+    return getPlayerBarRoot() || document.body || document.documentElement;
+  }
+
+  function ensureObserverBound() {
+    if (typeof MutationObserver === "undefined") {
       return;
     }
-    const observer = new MutationObserver(() => {
-      scheduleDebouncedEmit();
-    });
+    const target = pickObserverTarget();
+    if (!target || target === observedRoot) {
+      return;
+    }
+    if (observer) {
+      observer.disconnect();
+    } else {
+      observer = new MutationObserver(() => {
+        scheduleDebouncedEmit();
+      });
+    }
     observer.observe(target, {
       childList: true,
       subtree: true,
@@ -622,10 +693,15 @@
         "data-scify-remote-connect",
       ],
     });
+    observedRoot = target;
+  }
+
+  function startObserver() {
+    ensureObserverBound();
   }
 
   connectBridgePort();
   startObserver();
-  emitSnapshot();
-  window.setInterval(emitSnapshot, POLL_INTERVAL_MS);
+  emitSnapshot(true);
+  window.setInterval(() => emitSnapshot(false), POLL_INTERVAL_MS);
 })();

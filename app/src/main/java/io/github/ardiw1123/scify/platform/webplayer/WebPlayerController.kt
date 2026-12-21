@@ -69,6 +69,8 @@ class WebPlayerController(
     private var sessionActive = false
     private var sessionGeneration = 0L
     private var serviceStarted = false
+    private var contentProcessDead = false
+    private var lastProcessRecoveryMs = Long.MIN_VALUE / 4
     private var latestAutoMuteEnabled = false
     private var lastBridgeSnapshotMs = Long.MIN_VALUE / 4
     private var lastAutoRepeatCommandMs = Long.MIN_VALUE / 4
@@ -215,6 +217,23 @@ class WebPlayerController(
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
             synchronized(stateLock) {
+                _uiState.value = _uiState.value.copy(pageLoading = false)
+            }
+        }
+    }
+
+    private val contentDelegate = object : GeckoSession.ContentDelegate {
+        override fun onCrash(session: GeckoSession) {
+            handleContentProcessTerminated(session)
+        }
+
+        override fun onKill(session: GeckoSession) {
+            handleContentProcessTerminated(session)
+        }
+
+        override fun onFirstComposite(session: GeckoSession) {
+            synchronized(stateLock) {
+                contentProcessDead = false
                 _uiState.value = _uiState.value.copy(pageLoading = false)
             }
         }
@@ -480,7 +499,13 @@ class WebPlayerController(
 
     fun attachView(view: GeckoView) {
         runOnMainThread {
-            val session = initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+            val recoveryUrl = currentRecoveryUrl()
+            val needsRecreate = synchronized(stateLock) { contentProcessDead }
+            val session = if (needsRecreate) {
+                recreateSessionOnMainThread(recoveryUrl)
+            } else {
+                initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+            }
             val previousView = attachedViewRef?.get()
             if (previousView != null && previousView !== view && previousView.session === session) {
                 previousView.releaseSession()
@@ -492,6 +517,23 @@ class WebPlayerController(
                 view.setSession(session)
             }
             attachedViewRef = WeakReference(view)
+            session.setActive(true)
+            view.requestNewSurface()
+        }
+    }
+
+    fun onBrowserVisibilityChanged(visible: Boolean) {
+        if (!visible) {
+            return
+        }
+        runOnMainThread {
+            val shouldRecreate = synchronized(stateLock) { sessionActive && contentProcessDead }
+            if (shouldRecreate) {
+                recreateSessionOnMainThread(currentRecoveryUrl())
+                return@runOnMainThread
+            }
+            geckoSession?.takeIf { it.isOpen }?.setActive(true)
+            attachedViewRef?.get()?.requestNewSurface()
         }
     }
 
@@ -544,13 +586,21 @@ class WebPlayerController(
     }
 
     fun reload() {
+        synchronized(stateLock) {
+            _uiState.value = _uiState.value.copy(
+                pageLoading = true,
+                errorMessage = null,
+            )
+        }
         runOnMainThread {
             val session = geckoSession
-            val active = synchronized(stateLock) { sessionActive }
-            if (session == null || !active || !session.isOpen) {
-                initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
+            val (active, dead) = synchronized(stateLock) { sessionActive to contentProcessDead }
+            if (session == null || !active || !session.isOpen || dead) {
+                recreateSessionOnMainThread(currentRecoveryUrl())
             } else {
-                session.reload()
+                session.setActive(true)
+                attachedViewRef?.get()?.requestNewSurface()
+                session.reload(GeckoSession.LOAD_FLAGS_BYPASS_CACHE)
             }
         }
     }
@@ -723,14 +773,92 @@ class WebPlayerController(
         }
     }
 
+    private fun handleContentProcessTerminated(session: GeckoSession) {
+        val nowMs = clock.nowEpochMs()
+        val (shouldRecover, recoveryUrl) = synchronized(stateLock) {
+            if (geckoSession !== session) {
+                return
+            }
+            contentProcessDead = true
+            bridgePort = null
+            _uiState.value = _uiState.value.copy(
+                bridgeConnected = false,
+                controlsAvailable = false,
+                shuffleControlAvailable = false,
+                repeatControlAvailable = false,
+                isRemoteConnectPlayback = false,
+                pageLoading = false,
+            )
+            val canAutoRecover = sessionActive &&
+                attachedViewRef?.get() != null &&
+                (nowMs - lastProcessRecoveryMs) >= PROCESS_RECOVERY_COOLDOWN_MS
+            if (canAutoRecover) {
+                lastProcessRecoveryMs = nowMs
+            }
+            canAutoRecover to currentRecoveryUrlLocked()
+        }
+        if (shouldRecover) {
+            runOnMainThread {
+                recreateSessionOnMainThread(recoveryUrl)
+            }
+        }
+    }
+
+    private fun recreateSessionOnMainThread(url: String): GeckoSession {
+        val existingPort = synchronized(stateLock) {
+            contentProcessDead = false
+            val port = bridgePort
+            bridgePort = null
+            port
+        }
+        runCatching { existingPort?.disconnect() }
+        activeMediaSession?.stop()
+        activeMediaSession = null
+        val oldSession = geckoSession
+        geckoSession = null
+        val view = attachedViewRef?.get()
+        if (view != null && view.session != null && (oldSession == null || view.session === oldSession)) {
+            view.releaseSession()
+        }
+        runCatching { oldSession?.stop() }
+        runCatching { oldSession?.close() }
+        val newSession = initOnMainThread(initialUrl = url)
+        if (view != null) {
+            if (view.session !== newSession) {
+                view.setSession(newSession)
+            }
+            newSession.setActive(true)
+            view.requestNewSurface()
+        }
+        return newSession
+    }
+
+    private fun currentRecoveryUrl(): String = synchronized(stateLock) {
+        currentRecoveryUrlLocked()
+    }
+
+    private fun currentRecoveryUrlLocked(): String {
+        val current = _uiState.value.pageUrl
+        return if (
+            current.isNotBlank() &&
+            WebPlayerNavigationPolicy.isAllowedNavigation(current, BuildConfig.DEBUG)
+        ) {
+            current
+        } else {
+            SPOTIFY_WEB_PLAYER_URL
+        }
+    }
+
     private fun initOnMainThread(initialUrl: String): GeckoSession {
         val runtime = ensureRuntime()
-        geckoSession?.takeIf { it.isOpen }?.let { existing ->
+        val isDead = synchronized(stateLock) { contentProcessDead }
+        geckoSession?.takeIf { it.isOpen && !isDead }?.let { existing ->
             synchronized(stateLock) {
                 sessionActive = true
                 sessionGeneration += 1L
                 _uiState.value = _uiState.value.copy(initialized = true)
             }
+            existing.setActive(true)
             syncAutoMuteToCoordinator()
             return existing
         }
@@ -747,11 +875,15 @@ class WebPlayerController(
             this.permissionDelegate = this@WebPlayerController.permissionDelegate
             this.progressDelegate = this@WebPlayerController.progressDelegate
             this.mediaSessionDelegate = this@WebPlayerController.mediaSessionDelegate
+            this.contentDelegate = this@WebPlayerController.contentDelegate
             open(runtime)
+            setPriorityHint(GeckoSession.PRIORITY_HIGH)
+            setActive(true)
         }
         geckoSession = session
 
         synchronized(stateLock) {
+            contentProcessDead = false
             sessionActive = true
             sessionGeneration += 1L
             _uiState.value = _uiState.value.copy(
@@ -1049,6 +1181,7 @@ class WebPlayerController(
         private const val WEB_AD_MEDIA_ID = "spotify:ad:web"
         private const val BRIDGE_PRIORITY_WINDOW_MS = 3_000L
         private const val REPEAT_COMMAND_COOLDOWN_MS = 1_200L
+        private const val PROCESS_RECOVERY_COOLDOWN_MS = 5_000L
 
         private const val COMMAND_SET_SHUFFLE = "setShuffle"
         private const val COMMAND_SET_REPEAT = "setRepeat"
