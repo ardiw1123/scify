@@ -46,4 +46,33 @@ class WebPlayerNavigationPolicyTest {
         assertFalse(WebPlayerNavigationPolicy.isAllowedDrmOrigin(loopbackOrigin, allowLoopbackDebug = false))
         assertTrue(WebPlayerNavigationPolicy.isAllowedDrmOrigin(loopbackOrigin, allowLoopbackDebug = true))
     }
+
+    @Test
+    fun autoplayOriginAllowsOnlyHttpsSpotifyOrDebugLoopback() {
+        assertTrue(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://open.spotify.com/"))
+        assertTrue(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://accounts.spotify.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("http://open.spotify.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://accounts.google.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://evil.example.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://open.spotify.com@evil.example.com/"))
+
+        val loopbackOrigin = "http://127.0.0.1:43210/"
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin(loopbackOrigin, allowLoopbackDebug = false))
+        assertTrue(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin(loopbackOrigin, allowLoopbackDebug = true))
+    }
+
+    @Test
+    fun spotifyPlayerOriginExcludesAccountsAndOAuthHosts() {
+        assertTrue(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin("https://open.spotify.com/"))
+        assertTrue(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin("https://open.spotify.com/playlist/123"))
+        assertFalse(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin("https://accounts.spotify.com/login"))
+        assertFalse(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin("https://accounts.google.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin("http://open.spotify.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin("https://open.spotify.com@evil.example.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin("https://evil.example.com/"))
+
+        val loopbackUrl = "http://127.0.0.1:43210/mock_spotify_web_player.html"
+        assertFalse(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(loopbackUrl, allowLoopbackDebug = false))
+        assertTrue(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(loopbackUrl, allowLoopbackDebug = true))
+    }
 }

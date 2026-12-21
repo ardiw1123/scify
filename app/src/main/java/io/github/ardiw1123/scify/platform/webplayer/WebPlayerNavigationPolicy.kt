@@ -14,6 +14,7 @@ object WebPlayerNavigationPolicy {
     )
 
     private const val LOOPBACK_HOST = "127.0.0.1"
+    private const val SPOTIFY_PLAYER_HOST = "open.spotify.com"
 
     fun isAllowedNavigation(uri: String, allowLoopbackDebug: Boolean = false): Boolean {
         val parsed = parseSafeUri(uri) ?: return false
@@ -36,7 +37,28 @@ object WebPlayerNavigationPolicy {
             host in ALLOWED_EXACT_OAUTH_HOSTS
     }
 
-    fun isAllowedDrmOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean {
+    fun isAllowedDrmOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean =
+        isAllowedSpotifyOrigin(uri, allowLoopbackDebug)
+
+    fun isAllowedAutoplayOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean =
+        isAllowedSpotifyOrigin(uri, allowLoopbackDebug)
+
+    fun isSpotifyPlayerOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean {
+        val parsed = parseSafeUri(uri) ?: return false
+        val scheme = parsed.scheme?.lowercase() ?: return false
+        val host = parsed.host?.lowercase() ?: return false
+        if (!parsed.userInfo.isNullOrEmpty()) {
+            return false
+        }
+
+        if (allowLoopbackDebug && scheme == "http" && host == LOOPBACK_HOST) {
+            return true
+        }
+
+        return scheme == "https" && host == SPOTIFY_PLAYER_HOST
+    }
+
+    private fun isAllowedSpotifyOrigin(uri: String, allowLoopbackDebug: Boolean): Boolean {
         val parsed = parseSafeUri(uri) ?: return false
         val scheme = parsed.scheme?.lowercase() ?: return false
         val host = parsed.host?.lowercase() ?: return false

@@ -6,6 +6,36 @@ enum class WebRepeatMode {
     Track,
 }
 
+enum class WebPlayerDisplayMode {
+    AuthGate,
+    LoginWebView,
+    NativeDashboard,
+    ManualWebView,
+}
+
+fun resolveNextDisplayMode(
+    current: WebPlayerDisplayMode,
+    sessionActive: Boolean,
+    isLoggedIn: Boolean,
+    controlsAvailable: Boolean,
+    onSpotifyPlayerOrigin: Boolean,
+): WebPlayerDisplayMode {
+    if (!sessionActive) {
+        return WebPlayerDisplayMode.AuthGate
+    }
+    val authenticatedOnPlayer = onSpotifyPlayerOrigin && (isLoggedIn || controlsAvailable)
+    return when (current) {
+        WebPlayerDisplayMode.AuthGate -> {
+            if (authenticatedOnPlayer) WebPlayerDisplayMode.NativeDashboard else WebPlayerDisplayMode.AuthGate
+        }
+        WebPlayerDisplayMode.LoginWebView -> {
+            if (authenticatedOnPlayer) WebPlayerDisplayMode.NativeDashboard else WebPlayerDisplayMode.LoginWebView
+        }
+        WebPlayerDisplayMode.NativeDashboard -> WebPlayerDisplayMode.NativeDashboard
+        WebPlayerDisplayMode.ManualWebView -> WebPlayerDisplayMode.ManualWebView
+    }
+}
+
 data class WebPlaybackSnapshot(
     val title: String = "",
     val artist: String = "",
@@ -18,6 +48,7 @@ data class WebPlaybackSnapshot(
     val repeatMode: WebRepeatMode = WebRepeatMode.Off,
     val controlsAvailable: Boolean = false,
     val repeatControlAvailable: Boolean = false,
+    val isLoggedIn: Boolean = false,
 )
 
 data class TrackRepeatSnapshot(
@@ -48,6 +79,8 @@ data class TrackRepeatOutput(
 
 data class WebPlayerUiState(
     val initialized: Boolean = false,
+    val displayMode: WebPlayerDisplayMode = WebPlayerDisplayMode.AuthGate,
+    val isLoggedIn: Boolean = false,
     val pageUrl: String = "",
     val pageLoading: Boolean = false,
     val canGoBack: Boolean = false,
