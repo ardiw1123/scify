@@ -198,6 +198,26 @@
     <string name="player_repeat_inc_cd">Increase repeat count</string>
     <string name="player_reload_cd">Reload player</string>
     <string name="player_login_hint">Sign in to Spotify and open a track or playlist to enable Shuffle and Repeat controls.</string>
+    <string name="player_auth_title">Connect your Spotify account</string>
+    <string name="player_auth_desc">Sign in once through Spotify web login (accounts.spotify.com) so Scify can run the player in the background, control Shuffle and Repeat on Free accounts, and appear in Spotify Connect.</string>
+    <string name="player_login_btn">Connect Spotify Account</string>
+    <string name="player_login_cancel_btn">Back</string>
+    <string name="player_login_header">Spotify Login</string>
+    <string name="player_manual_web_header">Web Player</string>
+    <string name="player_show_web_btn">Show Web Player</string>
+    <string name="player_hide_web_btn">Hide Browser</string>
+    <string name="player_reconnect_btn">Reconnect</string>
+    <string name="player_session_stopped_hint">Player session is stopped. Reconnect to resume background playback.</string>
+    <string name="player_now_playing_title">Now Playing</string>
+    <string name="player_now_playing_waiting">Waiting for playback from Web Player or Spotify Connect.</string>
+    <string name="player_controls_title">Shuffle and Repeat</string>
+    <string name="player_connect_title">Spotify Connect</string>
+    <string name="player_connect_desc">Open the Spotify app, tap the Devices icon, and pick Web Player to play music through Scify.</string>
+    <string name="player_open_spotify_btn">Open Spotify</string>
+    <string name="player_spotify_not_installed">Spotify app is not installed on this device.</string>
+    <string name="player_prev_cd">Previous track</string>
+    <string name="player_play_pause_cd">Play or pause</string>
+    <string name="player_next_cd">Next track</string>
 
     <string name="web_player_channel_name">Web Player Playback</string>
     <string name="web_player_channel_description">Controls background playback and shows ad-muting status for the Scify Player tab.</string>

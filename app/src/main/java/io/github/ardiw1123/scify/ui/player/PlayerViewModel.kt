@@ -4,15 +4,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import io.github.ardiw1123.scify.di.ScifyAppContainer
 import io.github.ardiw1123.scify.domain.model.WebPlayerUiState
+import io.github.ardiw1123.scify.platform.spotify.SpotifyBridge
 import io.github.ardiw1123.scify.platform.webplayer.WebPlayerController
 import kotlinx.coroutines.flow.StateFlow
 import org.mozilla.geckoview.GeckoView
 
 class PlayerViewModel(
     private val controller: WebPlayerController,
+    private val spotifyBridge: SpotifyBridge,
 ) : ViewModel() {
 
     val uiState: StateFlow<WebPlayerUiState> = controller.uiState
+
+    val isSpotifyInstalled: Boolean
+        get() = spotifyBridge.isSpotifyInstalled()
 
     fun ensureInitialized() {
         controller.ensureInitialized()
@@ -24,6 +29,26 @@ class PlayerViewModel(
 
     fun detachView(view: GeckoView) {
         controller.detachView(view)
+    }
+
+    fun openLoginWebView() {
+        controller.openLoginWebView()
+    }
+
+    fun closeLoginWebView() {
+        controller.closeLoginWebView()
+    }
+
+    fun showManualWebView() {
+        controller.showManualWebView()
+    }
+
+    fun hideManualWebView() {
+        controller.hideManualWebView()
+    }
+
+    fun reconnectSession() {
+        controller.reconnectSession()
     }
 
     fun toggleAutoMute() {
@@ -46,6 +71,20 @@ class PlayerViewModel(
         controller.decrementRepeatTarget()
     }
 
+    fun playPause() {
+        controller.playPause()
+    }
+
+    fun skipPrevious() {
+        controller.skipPrevious()
+    }
+
+    fun skipNext() {
+        controller.skipNext()
+    }
+
+    fun openSpotify(): Boolean = spotifyBridge.openSpotify()
+
     fun reload() {
         controller.reload()
     }
@@ -59,6 +98,7 @@ class PlayerViewModel(
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     return PlayerViewModel(
                         controller = container.webPlayerController,
+                        spotifyBridge = container.spotifyBridge,
                     ) as T
                 }
             }

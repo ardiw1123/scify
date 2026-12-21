@@ -198,6 +198,26 @@
     <string name="player_repeat_inc_cd">Tambah hitungan ulangi</string>
     <string name="player_reload_cd">Muat ulang pemutar</string>
     <string name="player_login_hint">Masuk ke Spotify dan buka lagu atau playlist untuk mengaktifkan kontrol Shuffle dan Ulangi.</string>
+    <string name="player_auth_title">Hubungkan akun Spotify</string>
+    <string name="player_auth_desc">Login sekali melalui halaman web resmi Spotify (accounts.spotify.com) agar Scify bisa menjalankan pemutar di latar belakang, mengatur Shuffle dan Ulangi pada akun gratis, serta muncul di Spotify Connect.</string>
+    <string name="player_login_btn">Hubungkan Akun Spotify</string>
+    <string name="player_login_cancel_btn">Kembali</string>
+    <string name="player_login_header">Login Spotify</string>
+    <string name="player_manual_web_header">Web Player</string>
+    <string name="player_show_web_btn">Tampilkan Web Player</string>
+    <string name="player_hide_web_btn">Sembunyikan Browser</string>
+    <string name="player_reconnect_btn">Hubungkan Ulang</string>
+    <string name="player_session_stopped_hint">Sesi pemutar berhenti. Hubungkan ulang untuk melanjutkan pemutaran latar belakang.</string>
+    <string name="player_now_playing_title">Sedang Diputar</string>
+    <string name="player_now_playing_waiting">Menunggu pemutaran dari Web Player atau Spotify Connect.</string>
+    <string name="player_controls_title">Shuffle dan Ulangi</string>
+    <string name="player_connect_title">Spotify Connect</string>
+    <string name="player_connect_desc">Buka aplikasi Spotify, ketuk ikon perangkat, lalu pilih Web Player untuk memutar musik melalui Scify.</string>
+    <string name="player_open_spotify_btn">Buka Spotify</string>
+    <string name="player_spotify_not_installed">Aplikasi Spotify belum terpasang di perangkat ini.</string>
+    <string name="player_prev_cd">Lagu sebelumnya</string>
+    <string name="player_play_pause_cd">Putar atau jeda</string>
+    <string name="player_next_cd">Lagu berikutnya</string>
 
     <string name="web_player_channel_name">Pemutaran Web Player</string>
     <string name="web_player_channel_description">Mengendalikan pemutaran latar belakang dan menampilkan status pembisuan iklan untuk tab Pemutar Scify.</string>
