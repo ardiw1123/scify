@@ -49,7 +49,7 @@
   </style>
 </head>
 <body>
-  <div id="auth-state" data-scify-logged-in="false"></div>
+  <div id="auth-state" data-scify-logged-in="false" data-scify-remote-connect="false"></div>
 
   <div id="auth-root"></div>
   <div id="player-root"></div>
@@ -136,6 +136,7 @@
       const playerTemplate = document.getElementById("player-template");
 
       let loggedIn = false;
+      let remoteConnect = false;
       let trackIndex = 0;
       let positionSec = 10;
       let isPlaying = true;
@@ -255,6 +256,7 @@
 
       function render() {
         authStateEl.setAttribute("data-scify-logged-in", loggedIn ? "true" : "false");
+        authStateEl.setAttribute("data-scify-remote-connect", remoteConnect ? "true" : "false");
         if (!loggedIn || !playPauseBtn) {
           return;
         }
@@ -404,6 +406,14 @@
             break;
           case "logout":
             setLoggedIn(false);
+            break;
+          case "remoteOn":
+            remoteConnect = true;
+            updateAndReport();
+            break;
+          case "remoteOff":
+            remoteConnect = false;
+            updateAndReport();
             break;
           case "seekNearEnd":
             seekNearEnd();

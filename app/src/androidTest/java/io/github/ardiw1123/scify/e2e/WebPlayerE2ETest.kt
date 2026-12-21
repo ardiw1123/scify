@@ -161,8 +161,10 @@ class WebPlayerE2ETest {
         assertFalse(controller.uiState.value.isLoggedIn)
         assertFalse(controller.uiState.value.controlsAvailable)
         composeRule.onNodeWithTag(ScifyTestTags.PLAYER_AUTH_GATE).assertIsDisplayed()
+        waitForTag(ScifyTestTags.PLAYER_SOURCE_LINK_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_SOURCE_LINK_BTN).performScrollTo().assertIsDisplayed()
 
-        // Scenario 2: Tap Login CTA -> LoginWebView opens -> mock login auto-transitions to NativeDashboard.
+        // Scenario 2: Tap Login CTA -> LoginWebView opens with read-only address bar -> mock login auto-transitions to NativeDashboard.
         waitForTag(ScifyTestTags.PLAYER_LOGIN_BTN)
         composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGIN_BTN).performScrollTo().performClick()
         assertTrue(
@@ -173,6 +175,8 @@ class WebPlayerE2ETest {
         )
         waitForTag(ScifyTestTags.PLAYER_LOGIN_CANCEL_BTN)
         composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGIN_CANCEL_BTN).assertIsDisplayed()
+        waitForTag(ScifyTestTags.PLAYER_ADDRESS_BAR)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_ADDRESS_BAR).assertIsDisplayed()
 
         mockServer.enqueueCommand("login")
         assertTrue(
@@ -341,6 +345,24 @@ class WebPlayerE2ETest {
             },
         )
 
+        // Scenario 5b: Remote Spotify Connect hint appears on remoteOn and clears on remoteOff.
+        mockServer.enqueueCommand("remoteOn")
+        assertTrue(
+            "Expected isRemoteConnectPlayback == true; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.isRemoteConnectPlayback
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_REMOTE_DEVICE_HINT)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REMOTE_DEVICE_HINT).performScrollTo().assertIsDisplayed()
+        mockServer.enqueueCommand("remoteOff")
+        assertTrue(
+            "Expected isRemoteConnectPlayback == false; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                !controller.uiState.value.isRemoteConnectPlayback
+            },
+        )
+
         // Scenario 6: Toggle ManualWebView ON and OFF without disconnecting bridge.
         waitForTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN)
         composeRule.onNodeWithTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN).performScrollTo().performClick()
@@ -399,6 +421,22 @@ class WebPlayerE2ETest {
             "ScifyForegroundService must not start automatically after returning to Player",
             isServiceRunning(ScifyForegroundService::class.java.name),
         )
+
+        // Scenario 8: Log out and clear session returns cleanly to AuthGate.
+        waitForTag(ScifyTestTags.PLAYER_LOGOUT_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGOUT_BTN).performScrollTo().performClick()
+        waitForTag(ScifyTestTags.PLAYER_LOGOUT_CONFIRM_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_LOGOUT_CONFIRM_BTN).performClick()
+        assertTrue(
+            "Expected logout to return to AuthGate; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.displayMode == WebPlayerDisplayMode.AuthGate &&
+                    !controller.uiState.value.isLoggedIn &&
+                    !controller.uiState.value.initialized
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_AUTH_GATE)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_AUTH_GATE).assertIsDisplayed()
     }
 
     private fun simulateEndOfTrack(
