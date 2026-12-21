@@ -51,6 +51,10 @@ class PlayerViewModel(
         controller.reconnectSession()
     }
 
+    fun logout() {
+        controller.logoutAndClearSession()
+    }
+
     fun toggleAutoMute() {
         controller.toggleAutoMute()
     }

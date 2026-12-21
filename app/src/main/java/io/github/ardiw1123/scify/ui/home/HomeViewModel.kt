@@ -26,6 +26,7 @@ sealed interface HomeScreenState {
         val protection: ProtectionUiState,
         val stats: MuteStatistics,
         val spotifyInstalled: Boolean,
+        val webPlayerAutoMuteActive: Boolean = false,
     ) : HomeScreenState
     data class Error(val message: String) : HomeScreenState
 }
@@ -43,12 +44,14 @@ class HomeViewModel(
         .flatMapLatest {
             combine(
                 coordinator.uiState,
+                coordinator.webPlayerProtectionState,
                 activityRepository.statistics,
-            ) { protection, stats ->
+            ) { protection, webProtection, stats ->
                 HomeScreenState.Ready(
                     protection = protection,
                     stats = stats,
                     spotifyInstalled = spotifyBridge.isSpotifyInstalled(),
+                    webPlayerAutoMuteActive = webProtection.autoMuteEnabled,
                 ) as HomeScreenState
             }
                 .onStart { emit(HomeScreenState.Loading) }

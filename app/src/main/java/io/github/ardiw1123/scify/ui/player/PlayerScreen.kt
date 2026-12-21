@@ -1,5 +1,7 @@
 package io.github.ardiw1123.scify.ui.player
 
+import android.content.Intent
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -22,11 +24,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -66,6 +70,7 @@ import io.github.ardiw1123.scify.di.ScifyAppContainer
 import io.github.ardiw1123.scify.domain.model.TrackRepeatSnapshot
 import io.github.ardiw1123.scify.domain.model.WebPlayerDisplayMode
 import io.github.ardiw1123.scify.domain.model.WebPlayerUiState
+import io.github.ardiw1123.scify.platform.webplayer.WebPlayerNavigationPolicy
 import io.github.ardiw1123.scify.ui.ScifyTestTags
 import io.github.ardiw1123.scify.ui.components.ScifyButtonVariant
 import io.github.ardiw1123.scify.ui.components.ScifyCard
@@ -91,6 +96,7 @@ fun PlayerScreen(
     val geckoView = remember(context) {
         GeckoView(context).apply {
             setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW)
+            setAutofillEnabled(true)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -148,6 +154,7 @@ fun PlayerScreen(
                             R.string.player_manual_web_header
                         },
                     ),
+                    pageUrl = uiState.pageUrl,
                     actionLabel = stringResource(
                         if (isLoginOverlay) {
                             R.string.player_login_cancel_btn
@@ -239,6 +246,7 @@ fun PlayerScreen(
                         onOpenSpotify = viewModel::openSpotify,
                         onShowManualWebView = viewModel::showManualWebView,
                         onReconnect = viewModel::reconnectSession,
+                        onLogout = viewModel::logout,
                     )
 
                     WebPlayerDisplayMode.AuthGate,
@@ -260,12 +268,16 @@ fun PlayerScreen(
 @Composable
 private fun BrowserOverlayHeader(
     title: String,
+    pageUrl: String,
     actionLabel: String,
     actionTestTag: String,
     onAction: () -> Unit,
     onReload: () -> Unit,
 ) {
     val extended = ScifyTheme.extendedColors
+    val displayAddress = remember(pageUrl) {
+        WebPlayerNavigationPolicy.formatDisplayAddress(pageUrl)
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
@@ -273,32 +285,119 @@ private fun BrowserOverlayHeader(
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            HeaderActionPill(
-                label = actionLabel,
-                onClick = onAction,
-                modifier = Modifier.testTag(actionTestTag),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                HeaderActionPill(
+                    label = actionLabel,
+                    onClick = onAction,
+                    modifier = Modifier.testTag(actionTestTag),
+                )
 
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
 
-            ReloadIconButton(onClick = onReload)
+                ReloadIconButton(onClick = onReload)
+            }
+
+            if (displayAddress.label.isNotBlank()) {
+                val lockTint = if (displayAddress.isHttps) {
+                    extended.primaryText
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val httpsCd = stringResource(R.string.player_address_https_cd)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(ScifyTestTags.PLAYER_ADDRESS_BAR),
+                    shape = ScifyShapes.InputOrChip,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (displayAddress.isHttps) extended.primaryText else extended.outlineSubtle,
+                    ),
+                    shadowElevation = 0.dp,
+                    tonalElevation = 0.dp,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LockGlyph(
+                            tint = lockTint,
+                            closed = displayAddress.isHttps,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .then(
+                                    if (displayAddress.isHttps) {
+                                        Modifier.semantics { contentDescription = httpsCd }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+                        Text(
+                            text = displayAddress.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
         }
     }
     HorizontalDivider(thickness = 1.dp, color = extended.outlineSubtle)
+}
+
+@Composable
+private fun LockGlyph(
+    tint: Color,
+    closed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = w * 0.13f
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawArc(
+            color = tint,
+            startAngle = if (closed) 180f else 200f,
+            sweepAngle = if (closed) 180f else 130f,
+            useCenter = false,
+            topLeft = Offset(w * 0.26f, h * 0.10f),
+            size = Size(w * 0.48f, h * 0.50f),
+            style = stroke,
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.16f, h * 0.42f),
+            size = Size(w * 0.68f, h * 0.48f),
+            cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+        )
+    }
 }
 
 @Composable
@@ -310,6 +409,7 @@ private fun AuthGateContent(
     onReconnect: () -> Unit,
 ) {
     val extended = ScifyTheme.extendedColors
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -346,6 +446,12 @@ private fun AuthGateContent(
                     text = stringResource(R.string.player_auth_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.player_auth_optional_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extended.primaryText,
                 )
 
                 if (!uiState.initialized) {
@@ -389,9 +495,58 @@ private fun AuthGateContent(
                         .testTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN),
                 )
             }
+
+            ScifyCard {
+                Text(
+                    text = stringResource(R.string.player_auth_otp_tip_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.player_auth_otp_tip_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            ScifyCard {
+                Text(
+                    text = stringResource(R.string.player_auth_privacy_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.player_auth_privacy_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                ScifyPillButton(
+                    text = stringResource(R.string.player_view_source_btn),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(BRIDGE_MANIFEST_GITHUB_URL),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                    variant = ScifyButtonVariant.Tonal,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(ScifyTestTags.PLAYER_SOURCE_LINK_BTN),
+                )
+            }
         }
     }
 }
+
+private const val BRIDGE_MANIFEST_GITHUB_URL =
+    "https://github.com/ardiw1123/scify/blob/master/app/src/main/assets/scify_web_bridge/manifest.json"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -410,10 +565,18 @@ private fun NativeDashboardContent(
     onOpenSpotify: () -> Boolean,
     onShowManualWebView: () -> Unit,
     onReconnect: () -> Unit,
+    onLogout: () -> Unit,
 ) {
     var openSpotifyFailed by rememberSaveable { mutableStateOf(false) }
+    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     val extended = ScifyTheme.extendedColors
     val transportEnabled = uiState.controlsAvailable || uiState.isPlaying
+    val shuffleEnabledControl = uiState.controlsAvailable && uiState.shuffleControlAvailable
+    val repeatEnabledControl = uiState.controlsAvailable && (
+        uiState.repeatControlAvailable || uiState.durationMs > 0L
+        )
+    val showRemoteDeviceHint = uiState.isRemoteConnectPlayback ||
+        (uiState.controlsAvailable && !uiState.shuffleControlAvailable)
 
     Column(
         modifier = Modifier
@@ -549,19 +712,29 @@ private fun NativeDashboardContent(
                             },
                         ),
                         active = uiState.shuffleEnabled,
-                        enabled = uiState.controlsAvailable,
+                        enabled = shuffleEnabledControl,
                         onClick = onToggleShuffle,
                         modifier = Modifier.testTag(ScifyTestTags.PLAYER_SHUFFLE_BTN),
                     )
 
                     RepeatControlGroup(
                         repeatEnabled = uiState.repeatEnabled,
-                        controlsAvailable = uiState.controlsAvailable,
+                        controlsAvailable = repeatEnabledControl,
                         currentPlayIndex = uiState.repeatCurrentPlayIndex,
                         targetCount = uiState.repeatTargetCount,
                         onToggleRepeat = onToggleRepeat,
                         onDecrement = onDecrementRepeat,
                         onIncrement = onIncrementRepeat,
+                    )
+                }
+
+                if (showRemoteDeviceHint) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.player_remote_device_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extended.adAmberText,
+                        modifier = Modifier.testTag(ScifyTestTags.PLAYER_REMOTE_DEVICE_HINT),
                     )
                 }
             }
@@ -600,7 +773,7 @@ private fun NativeDashboardContent(
                 }
             }
 
-            // Secondary browser toggle & reconnect actions
+            // Secondary browser toggle, logout, & reconnect actions
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -613,6 +786,13 @@ private fun NativeDashboardContent(
                     modifier = Modifier.testTag(ScifyTestTags.PLAYER_TOGGLE_WEB_BTN),
                 )
 
+                ScifyPillButton(
+                    text = stringResource(R.string.player_logout_btn),
+                    onClick = { showLogoutDialog = true },
+                    variant = ScifyButtonVariant.Secondary,
+                    modifier = Modifier.testTag(ScifyTestTags.PLAYER_LOGOUT_BTN),
+                )
+
                 if (!uiState.initialized) {
                     ScifyPillButton(
                         text = stringResource(R.string.player_reconnect_btn),
@@ -623,6 +803,54 @@ private fun NativeDashboardContent(
                 }
             }
         }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = {
+                Text(
+                    text = stringResource(R.string.player_logout_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.player_logout_dialog_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag(ScifyTestTags.PLAYER_LOGOUT_CONFIRM_BTN),
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_logout_confirm_btn),
+                        color = extended.errorText,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showLogoutDialog = false },
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_logout_cancel_btn),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            },
+        )
     }
 }
 

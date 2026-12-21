@@ -183,6 +183,8 @@
 
     <string name="settings_about_section">About Scify</string>
     <string name="settings_version_format">Version %1$s</string>
+    <string name="settings_view_source_btn">View Source on GitHub</string>
+    <string name="home_web_automute_active_note">Web Player Auto-Mute is currently ON. Ads playing in the Player tab will still be muted while Home Protection is Stopped.</string>
 
     <!-- Web Player Screen & Foreground Service -->
     <string name="player_title">Scify Player</string>
@@ -218,6 +220,19 @@
     <string name="player_prev_cd">Previous track</string>
     <string name="player_play_pause_cd">Play or pause</string>
     <string name="player_next_cd">Next track</string>
+    <string name="player_auth_optional_note">Login is optional. Home mode works completely offline with no Spotify account or login required.</string>
+    <string name="player_auth_otp_tip_title">Tip for Google sign-in users</string>
+    <string name="player_auth_otp_tip_desc">Because this browser is isolated from Chrome and your phone Google session, you can enter your Spotify email and request a 6-digit verification code from Spotify instead of typing your Google password.</string>
+    <string name="player_auth_privacy_title">Open-source bridge scope</string>
+    <string name="player_auth_privacy_desc">The scify_web_bridge script runs only on https://open.spotify.com/* and never loads on accounts.spotify.com or Google sign-in pages. Scify has no backend server and never collects passwords.</string>
+    <string name="player_view_source_btn">View Source on GitHub</string>
+    <string name="player_address_https_cd">HTTPS connection</string>
+    <string name="player_remote_device_hint">Playback is currently routed to another device. Pick Web Player in Spotify Connect or tap Show Web Player to enable Shuffle and Repeat controls.</string>
+    <string name="player_logout_btn">Log Out / Clear Session</string>
+    <string name="player_logout_dialog_title">Clear Spotify web session?</string>
+    <string name="player_logout_dialog_desc">This stops the background player and deletes saved Spotify cookies and site data inside Scify.</string>
+    <string name="player_logout_confirm_btn">Log Out</string>
+    <string name="player_logout_cancel_btn">Cancel</string>
 
     <string name="web_player_channel_name">Web Player Playback</string>
     <string name="web_player_channel_description">Controls background playback and shows ad-muting status for the Scify Player tab.</string>

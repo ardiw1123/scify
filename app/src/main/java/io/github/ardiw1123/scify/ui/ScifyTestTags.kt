@@ -34,10 +34,16 @@ object ScifyTestTags {
     const val PLAYER_PLAY_PAUSE_BTN = "player_play_pause_btn"
     const val PLAYER_NEXT_BTN = "player_next_btn"
     const val PLAYER_RECONNECT_BTN = "player_reconnect_btn"
+    const val PLAYER_ADDRESS_BAR = "player_address_bar"
+    const val PLAYER_SOURCE_LINK_BTN = "player_source_link_btn"
+    const val PLAYER_LOGOUT_BTN = "player_logout_btn"
+    const val PLAYER_LOGOUT_CONFIRM_BTN = "player_logout_confirm_btn"
+    const val PLAYER_REMOTE_DEVICE_HINT = "player_remote_device_hint"
 
     const val HOME_SCREEN = "home_screen"
     const val HOME_HERO_CARD = "home_hero_card"
     const val HOME_STATUS_BADGE = "home_status_badge"
+    const val HOME_WEB_AUTOMUTE_NOTE = "home_web_automute_note"
     const val HOME_ACTIVATE_BTN = "home_activate_btn"
     const val HOME_PAUSE_BTN = "home_pause_btn"
     const val HOME_RESUME_BTN = "home_resume_btn"
@@ -78,4 +84,5 @@ object ScifyTestTags {
     const val SETTINGS_LANG_SYSTEM = "settings_lang_system"
     const val SETTINGS_LANG_ID = "settings_lang_id"
     const val SETTINGS_LANG_EN = "settings_lang_en"
+    const val SETTINGS_SOURCE_LINK_BTN = "settings_source_link_btn"
 }

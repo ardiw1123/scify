@@ -183,6 +183,8 @@
 
     <string name="settings_about_section">Tentang Scify</string>
     <string name="settings_version_format">Versi %1$s</string>
+    <string name="settings_view_source_btn">Lihat Kode Sumber di GitHub</string>
+    <string name="home_web_automute_active_note">Auto-Bisu Web Player sedang ON. Iklan yang diputar di tab Player tetap dibisukan walau Proteksi Home dalam status Berhenti.</string>
 
     <!-- Web Player Screen & Foreground Service -->
     <string name="player_title">Scify Player</string>
@@ -218,6 +220,19 @@
     <string name="player_prev_cd">Lagu sebelumnya</string>
     <string name="player_play_pause_cd">Putar atau jeda</string>
     <string name="player_next_cd">Lagu berikutnya</string>
+    <string name="player_auth_optional_note">Login bersifat opsional. Mode Home berjalan sepenuhnya lokal tanpa akun Spotify atau formulir login.</string>
+    <string name="player_auth_otp_tip_title">Tips untuk pengguna login Google</string>
+    <string name="player_auth_otp_tip_desc">Browser ini terisolasi dari Chrome dan sesi akun Google di ponsel. Kamu bisa memasukkan email Spotify lalu meminta kode verifikasi 6 digit dari Spotify agar tidak perlu mengetik sandi Google.</string>
+    <string name="player_auth_privacy_title">Cakupan jembatan open-source</string>
+    <string name="player_auth_privacy_desc">Skrip scify_web_bridge hanya berjalan di https://open.spotify.com/* dan tidak dimuat di accounts.spotify.com atau halaman login Google. Scify tidak punya server backend dan tidak menyimpan sandi.</string>
+    <string name="player_view_source_btn">Lihat Kode Sumber di GitHub</string>
+    <string name="player_address_https_cd">Koneksi HTTPS</string>
+    <string name="player_remote_device_hint">Pemutaran sedang aktif di perangkat lain. Pilih Web Player di Spotify Connect atau ketuk Tampilkan Web Player agar kontrol Shuffle dan Ulangi aktif.</string>
+    <string name="player_logout_btn">Keluar / Hapus Sesi</string>
+    <string name="player_logout_dialog_title">Hapus sesi web Spotify?</string>
+    <string name="player_logout_dialog_desc">Tindakan ini menghentikan pemutar latar belakang dan menghapus cookie serta data situs Spotify yang tersimpan di dalam Scify.</string>
+    <string name="player_logout_confirm_btn">Keluar</string>
+    <string name="player_logout_cancel_btn">Batal</string>
 
     <string name="web_player_channel_name">Pemutaran Web Player</string>
     <string name="web_player_channel_description">Mengendalikan pemutaran latar belakang dan menampilkan status pembisuan iklan untuk tab Pemutar Scify.</string>

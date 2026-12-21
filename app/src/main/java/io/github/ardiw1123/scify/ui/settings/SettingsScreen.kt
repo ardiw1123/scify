@@ -1,5 +1,7 @@
 package io.github.ardiw1123.scify.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -372,6 +375,7 @@ fun SettingsScreen(
                     ) {
                         SectionHeading(text = stringResource(R.string.settings_about_section))
                         ScifyCard {
+                            val context = LocalContext.current
                             Text(
                                 text = stringResource(
                                     R.string.settings_version_format,
@@ -382,6 +386,22 @@ fun SettingsScreen(
                                     lineHeight = MaterialTheme.typography.titleSmall.lineHeight,
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            ScifyPillButton(
+                                text = stringResource(R.string.settings_view_source_btn),
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://github.com/ardiw1123/scify"),
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
+                                variant = ScifyButtonVariant.Secondary,
+                                modifier = Modifier.testTag(ScifyTestTags.SETTINGS_SOURCE_LINK_BTN),
                             )
                         }
                     }
