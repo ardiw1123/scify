@@ -85,4 +85,7 @@ object ScifyTestTags {
     const val SETTINGS_LANG_ID = "settings_lang_id"
     const val SETTINGS_LANG_EN = "settings_lang_en"
     const val SETTINGS_SOURCE_LINK_BTN = "settings_source_link_btn"
+    const val SETTINGS_CHECK_UPDATE_BTN = "settings_check_update_btn"
+    const val SETTINGS_UPDATE_STATUS = "settings_update_status"
+    const val SETTINGS_DOWNLOAD_UPDATE_BTN = "settings_download_update_btn"
 }

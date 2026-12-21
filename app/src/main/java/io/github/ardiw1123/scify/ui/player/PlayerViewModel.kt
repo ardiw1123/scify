@@ -31,6 +31,10 @@ class PlayerViewModel(
         controller.detachView(view)
     }
 
+    fun onBrowserVisibilityChanged(visible: Boolean) {
+        controller.onBrowserVisibilityChanged(visible)
+    }
+
     fun openLoginWebView() {
         controller.openLoginWebView()
     }

@@ -184,7 +184,15 @@
     <string name="settings_about_section">About Scify</string>
     <string name="settings_version_format">Version %1$s</string>
     <string name="settings_view_source_btn">View Source on GitHub</string>
-    <string name="home_web_automute_active_note">Web Player Auto-Mute is currently ON. Ads playing in the Player tab will still be muted while Home Protection is Stopped.</string>
+    <string name="settings_check_update_btn">Check for Update</string>
+    <string name="settings_update_checking">Checking for updates...</string>
+    <string name="settings_update_up_to_date_format">You are on the latest version (%1$s).</string>
+    <string name="settings_update_available_title">Update available</string>
+    <string name="settings_update_available_desc_format">Version %1$s is available (current: %2$s)%3$s. Download the latest APK from the Scify landing page in your browser.</string>
+    <string name="settings_update_download_btn">Download Update</string>
+    <string name="settings_update_later_btn">Later</string>
+    <string name="settings_update_error_format">Could not check for updates: %1$s</string>
+    <string name="home_web_automute_active_note">Scify Player Auto-Mute is currently ON. Ads playing in the Player tab will still be muted while Home Protection is Stopped.</string>
 
     <!-- Web Player Screen & Foreground Service -->
     <string name="player_title">Scify Player</string>
@@ -205,16 +213,16 @@
     <string name="player_login_btn">Connect Spotify Account</string>
     <string name="player_login_cancel_btn">Back</string>
     <string name="player_login_header">Spotify Login</string>
-    <string name="player_manual_web_header">Web Player</string>
-    <string name="player_show_web_btn">Show Web Player</string>
+    <string name="player_manual_web_header">Scify Player</string>
+    <string name="player_show_web_btn">Show Scify Player</string>
     <string name="player_hide_web_btn">Hide Browser</string>
     <string name="player_reconnect_btn">Reconnect</string>
     <string name="player_session_stopped_hint">Player session is stopped. Reconnect to resume background playback.</string>
     <string name="player_now_playing_title">Now Playing</string>
-    <string name="player_now_playing_waiting">Waiting for playback from Web Player or Spotify Connect.</string>
+    <string name="player_now_playing_waiting">Waiting for playback from Scify Player or Spotify Connect.</string>
     <string name="player_controls_title">Shuffle and Repeat</string>
     <string name="player_connect_title">Spotify Connect</string>
-    <string name="player_connect_desc">Open the Spotify app, tap the Devices icon, and pick Web Player to play music through Scify.</string>
+    <string name="player_connect_desc">Open the Spotify app, tap the Devices icon, and pick Scify Player to play music through Scify.</string>
     <string name="player_open_spotify_btn">Open Spotify</string>
     <string name="player_spotify_not_installed">Spotify app is not installed on this device.</string>
     <string name="player_prev_cd">Previous track</string>
@@ -227,14 +235,14 @@
     <string name="player_auth_privacy_desc">The scify_web_bridge script runs only on https://open.spotify.com/* and never loads on accounts.spotify.com or Google sign-in pages. Scify has no backend server and never collects passwords.</string>
     <string name="player_view_source_btn">View Source on GitHub</string>
     <string name="player_address_https_cd">HTTPS connection</string>
-    <string name="player_remote_device_hint">Playback is currently routed to another device. Pick Web Player in Spotify Connect or tap Show Web Player to enable Shuffle and Repeat controls.</string>
+    <string name="player_remote_device_hint">Playback is currently routed to another device. Pick Scify Player in Spotify Connect or tap Show Scify Player to enable Shuffle and Repeat controls.</string>
     <string name="player_logout_btn">Log Out / Clear Session</string>
     <string name="player_logout_dialog_title">Clear Spotify web session?</string>
     <string name="player_logout_dialog_desc">This stops the background player and deletes saved Spotify cookies and site data inside Scify.</string>
     <string name="player_logout_confirm_btn">Log Out</string>
     <string name="player_logout_cancel_btn">Cancel</string>
 
-    <string name="web_player_channel_name">Web Player Playback</string>
+    <string name="web_player_channel_name">Scify Player Playback</string>
     <string name="web_player_channel_description">Controls background playback and shows ad-muting status for the Scify Player tab.</string>
     <string name="web_player_fgs_title_idle">Scify Player</string>
     <string name="web_player_fgs_body_ad_muted">Ad muted by Scify</string>

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -123,6 +124,12 @@ fun PlayerScreen(
     val showBrowser = uiState.displayMode == WebPlayerDisplayMode.LoginWebView ||
         uiState.displayMode == WebPlayerDisplayMode.ManualWebView
 
+    LaunchedEffect(showBrowser) {
+        if (showBrowser) {
+            viewModel.onBrowserVisibilityChanged(true)
+        }
+    }
+
     BackHandler(enabled = showBrowser) {
         if (!viewModel.goBack()) {
             if (uiState.displayMode == WebPlayerDisplayMode.LoginWebView) {
@@ -172,6 +179,7 @@ fun PlayerScreen(
                     } else {
                         viewModel::hideManualWebView
                     },
+                    loading = uiState.pageLoading,
                     onReload = viewModel::reload,
                 )
 
@@ -190,7 +198,8 @@ fun PlayerScreen(
                     AndroidView(
                         factory = { geckoView },
                         update = { view ->
-                            view.alpha = if (showBrowser) 1f else 0f
+                            // Keep full alpha behind the opaque Compose overlay so TextureView stays composited.
+                            view.alpha = 1f
                             view.isEnabled = showBrowser
                             view.isClickable = showBrowser
                             view.isFocusable = showBrowser
@@ -272,6 +281,7 @@ private fun BrowserOverlayHeader(
     actionLabel: String,
     actionTestTag: String,
     onAction: () -> Unit,
+    loading: Boolean,
     onReload: () -> Unit,
 ) {
     val extended = ScifyTheme.extendedColors
@@ -311,7 +321,7 @@ private fun BrowserOverlayHeader(
                     modifier = Modifier.weight(1f),
                 )
 
-                ReloadIconButton(onClick = onReload)
+                ReloadIconButton(loading = loading, onClick = onReload)
             }
 
             if (displayAddress.label.isNotBlank()) {
@@ -418,9 +428,20 @@ private fun AuthGateContent(
         PlayerTopHeaderBar(
             autoMuteEnabled = uiState.autoMuteEnabled,
             adMuted = uiState.adMuted,
+            loading = uiState.pageLoading,
             onToggleAutoMute = onToggleAutoMute,
             onReload = null,
         )
+
+        if (uiState.pageLoading) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+        }
 
         val errorMessage = uiState.errorMessage
         if (!errorMessage.isNullOrBlank()) {
@@ -586,9 +607,20 @@ private fun NativeDashboardContent(
         PlayerTopHeaderBar(
             autoMuteEnabled = uiState.autoMuteEnabled,
             adMuted = uiState.adMuted,
+            loading = uiState.pageLoading,
             onToggleAutoMute = onToggleAutoMute,
             onReload = onReload,
         )
+
+        if (uiState.pageLoading) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+        }
 
         val errorMessage = uiState.errorMessage
         if (!errorMessage.isNullOrBlank()) {
@@ -858,6 +890,7 @@ private fun NativeDashboardContent(
 private fun PlayerTopHeaderBar(
     autoMuteEnabled: Boolean,
     adMuted: Boolean,
+    loading: Boolean,
     onToggleAutoMute: () -> Unit,
     onReload: (() -> Unit)?,
 ) {
@@ -892,7 +925,7 @@ private fun PlayerTopHeaderBar(
             )
 
             if (onReload != null) {
-                ReloadIconButton(onClick = onReload)
+                ReloadIconButton(loading = loading, onClick = onReload)
             }
         }
     }
@@ -1338,6 +1371,7 @@ private fun StepperCircleButton(
 
 @Composable
 private fun ReloadIconButton(
+    loading: Boolean = false,
     onClick: () -> Unit,
 ) {
     val extended = ScifyTheme.extendedColors
@@ -1357,12 +1391,22 @@ private fun ReloadIconButton(
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
     ) {
-        ReloadGlyph(
-            tint = iconColor,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(13.dp),
-        )
+        if (loading) {
+            Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        } else {
+            ReloadGlyph(
+                tint = iconColor,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(13.dp),
+            )
+        }
     }
 }
 
