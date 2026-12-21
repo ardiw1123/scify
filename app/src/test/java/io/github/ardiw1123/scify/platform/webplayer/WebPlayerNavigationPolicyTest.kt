@@ -1,5 +1,6 @@
 package io.github.ardiw1123.scify.platform.webplayer
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +75,34 @@ class WebPlayerNavigationPolicyTest {
         val loopbackUrl = "http://127.0.0.1:43210/mock_spotify_web_player.html"
         assertFalse(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(loopbackUrl, allowLoopbackDebug = false))
         assertTrue(WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(loopbackUrl, allowLoopbackDebug = true))
+    }
+
+    @Test
+    fun formatDisplayAddressShowsSchemeAndHostOnly() {
+        val spotifyAddr = WebPlayerNavigationPolicy.formatDisplayAddress(
+            "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+        )
+        assertTrue(spotifyAddr.isHttps)
+        assertEquals("https://accounts.spotify.com", spotifyAddr.label)
+
+        val googleAddr = WebPlayerNavigationPolicy.formatDisplayAddress(
+            "https://accounts.google.com/o/oauth2/auth?client_id=123",
+        )
+        assertTrue(googleAddr.isHttps)
+        assertEquals("https://accounts.google.com", googleAddr.label)
+
+        val loopbackAddr = WebPlayerNavigationPolicy.formatDisplayAddress(
+            "http://127.0.0.1:43210/mock_spotify_web_player.html",
+        )
+        assertFalse(loopbackAddr.isHttps)
+        assertEquals("http://127.0.0.1", loopbackAddr.label)
+
+        val blankAddr = WebPlayerNavigationPolicy.formatDisplayAddress("")
+        assertFalse(blankAddr.isHttps)
+        assertEquals("", blankAddr.label)
+
+        val malformedAddr = WebPlayerNavigationPolicy.formatDisplayAddress("not a valid uri")
+        assertFalse(malformedAddr.isHttps)
+        assertEquals("", malformedAddr.label)
     }
 }

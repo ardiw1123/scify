@@ -61,7 +61,7 @@ data class ScifySettings(
     val appLanguage: AppLanguage = AppLanguage.System,
     val customAdPatterns: List<CustomAdPatternDto> = emptyList(),
     val defaultRepeatCount: Int = TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT,
-    val webPlayerAutoMuteEnabled: Boolean = true,
+    val webPlayerAutoMuteEnabled: Boolean = false,
 )
 
 fun ScifySettings.toDetectionSettings(): DetectionSettings = DetectionSettings(

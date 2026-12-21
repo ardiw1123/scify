@@ -193,5 +193,28 @@ class WebPlayerBridgeParserTest {
         assertNotNull(parsed)
         assertFalse(parsed!!.isLoggedIn)
         assertTrue(parsed.controlsAvailable)
+        assertFalse(parsed.shuffleControlAvailable)
+        assertFalse(parsed.isRemoteConnectPlayback)
+    }
+
+    @Test
+    fun parsesShuffleControlAvailabilityAndRemoteConnectPlayback() {
+        val raw = """
+            {
+              "type": "snapshot",
+              "controlsAvailable": true,
+              "shuffleControlAvailable": true,
+              "repeatControlAvailable": true,
+              "isRemoteConnectPlayback": true
+            }
+        """.trimIndent()
+
+        val parsed = WebPlayerBridgeParser.parseSnapshotJson(raw)
+
+        assertNotNull(parsed)
+        assertTrue(parsed!!.controlsAvailable)
+        assertTrue(parsed.shuffleControlAvailable)
+        assertTrue(parsed.repeatControlAvailable)
+        assertTrue(parsed.isRemoteConnectPlayback)
     }
 }

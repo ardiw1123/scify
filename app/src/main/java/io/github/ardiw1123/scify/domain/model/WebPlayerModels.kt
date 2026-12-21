@@ -47,8 +47,10 @@ data class WebPlaybackSnapshot(
     val shuffleEnabled: Boolean = false,
     val repeatMode: WebRepeatMode = WebRepeatMode.Off,
     val controlsAvailable: Boolean = false,
+    val shuffleControlAvailable: Boolean = false,
     val repeatControlAvailable: Boolean = false,
     val isLoggedIn: Boolean = false,
+    val isRemoteConnectPlayback: Boolean = false,
 )
 
 data class TrackRepeatSnapshot(
@@ -86,6 +88,9 @@ data class WebPlayerUiState(
     val canGoBack: Boolean = false,
     val bridgeConnected: Boolean = false,
     val controlsAvailable: Boolean = false,
+    val shuffleControlAvailable: Boolean = false,
+    val repeatControlAvailable: Boolean = false,
+    val isRemoteConnectPlayback: Boolean = false,
     val title: String = "",
     val artist: String = "",
     val album: String = "",
@@ -97,7 +102,7 @@ data class WebPlayerUiState(
     val repeatEnabled: Boolean = false,
     val repeatTargetCount: Int = TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT,
     val repeatCurrentPlayIndex: Int = 0,
-    val autoMuteEnabled: Boolean = true,
+    val autoMuteEnabled: Boolean = false,
     val adMuted: Boolean = false,
     val manualOverrideActive: Boolean = false,
     val errorMessage: String? = null,

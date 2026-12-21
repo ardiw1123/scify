@@ -314,7 +314,7 @@ class DataStoreSerializationTest {
         assertEquals(600, decoded.unmuteDebounceMs)
         assertTrue(decoded.bluetoothCompatMode)
         assertEquals(2, decoded.defaultRepeatCount)
-        assertTrue(decoded.webPlayerAutoMuteEnabled)
+        assertFalse(decoded.webPlayerAutoMuteEnabled)
     }
 
     @Test
@@ -336,6 +336,11 @@ class DataStoreSerializationTest {
 
         repository.setDefaultRepeatCount(5)
         assertEquals(5, repository.settings.first().defaultRepeatCount)
+
+        assertFalse(repository.settings.first().webPlayerAutoMuteEnabled)
+
+        repository.setWebPlayerAutoMuteEnabled(true)
+        assertTrue(repository.settings.first().webPlayerAutoMuteEnabled)
 
         repository.setWebPlayerAutoMuteEnabled(false)
         assertFalse(repository.settings.first().webPlayerAutoMuteEnabled)
