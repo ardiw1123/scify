@@ -36,6 +36,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebRequestError
 
@@ -68,8 +69,10 @@ class WebPlayerController(
     private var sessionActive = false
     private var sessionGeneration = 0L
     private var serviceStarted = false
-    private var latestAutoMuteEnabled = true
+    private var latestAutoMuteEnabled = false
     private var lastBridgeSnapshotMs = Long.MIN_VALUE / 4
+    private var lastAutoRepeatCommandMs = Long.MIN_VALUE / 4
+    private var lastAutoRepeatCommandMode: WebRepeatMode? = null
 
     private var fallbackTitle = ""
     private var fallbackArtist = ""
@@ -125,6 +128,9 @@ class WebPlayerController(
                             pageUrl = url,
                             isLoggedIn = false,
                             controlsAvailable = false,
+                            shuffleControlAvailable = false,
+                            repeatControlAvailable = false,
+                            isRemoteConnectPlayback = false,
                         )
                     }
                 }
@@ -198,6 +204,9 @@ class WebPlayerController(
                         pageUrl = url,
                         isLoggedIn = false,
                         controlsAvailable = false,
+                        shuffleControlAvailable = false,
+                        repeatControlAvailable = false,
+                        isRemoteConnectPlayback = false,
                         errorMessage = null,
                     )
                 }
@@ -357,6 +366,9 @@ class WebPlayerController(
                     _uiState.value = _uiState.value.copy(
                         bridgeConnected = false,
                         controlsAvailable = false,
+                        shuffleControlAvailable = false,
+                        repeatControlAvailable = false,
+                        isRemoteConnectPlayback = false,
                     )
                 }
             }
@@ -507,7 +519,7 @@ class WebPlayerController(
                 applyRepeatSnapshotLocked(it.snapshot)
             }
         }
-        executeRepeatCommands(output.commands)
+        executeRepeatCommands(output.commands, isExplicitUserAction = true)
     }
 
     fun incrementRepeatTarget() {
@@ -603,6 +615,8 @@ class WebPlayerController(
             val existingPort = bridgePort
             bridgePort = null
             lastBridgeSnapshotMs = Long.MIN_VALUE / 4
+            lastAutoRepeatCommandMs = Long.MIN_VALUE / 4
+            lastAutoRepeatCommandMode = null
             fallbackTitle = ""
             fallbackArtist = ""
             fallbackAlbum = ""
@@ -649,10 +663,38 @@ class WebPlayerController(
                         initialized = false,
                         displayMode = WebPlayerDisplayMode.AuthGate,
                         isLoggedIn = false,
+                        controlsAvailable = false,
+                        shuffleControlAvailable = false,
+                        repeatControlAvailable = false,
+                        isRemoteConnectPlayback = false,
                         repeatTargetCount = repeatTarget,
                         autoMuteEnabled = autoMutePref,
                     )
                 }
+            }
+        }
+    }
+
+    fun logoutAndClearSession() {
+        stopSession()
+        runOnMainThread {
+            val flags = StorageController.ClearFlags.COOKIES or
+                StorageController.ClearFlags.SITE_DATA or
+                StorageController.ClearFlags.AUTH_SESSIONS
+            runCatching {
+                geckoRuntime?.storageController?.clearData(flags)
+            }
+            synchronized(stateLock) {
+                _uiState.value = _uiState.value.copy(
+                    displayMode = WebPlayerDisplayMode.AuthGate,
+                    isLoggedIn = false,
+                    controlsAvailable = false,
+                    shuffleControlAvailable = false,
+                    repeatControlAvailable = false,
+                    isRemoteConnectPlayback = false,
+                    pageUrl = "",
+                    errorMessage = null,
+                )
             }
         }
     }
@@ -695,6 +737,7 @@ class WebPlayerController(
 
         val sessionSettings = GeckoSessionSettings.Builder()
             .userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_DESKTOP)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_DESKTOP)
             .suspendMediaWhenInactive(false)
             .allowJavascript(true)
             .build()
@@ -793,6 +836,9 @@ class WebPlayerController(
                 displayMode = nextDisplayMode,
                 isLoggedIn = snapshot.isLoggedIn,
                 controlsAvailable = snapshot.controlsAvailable,
+                shuffleControlAvailable = snapshot.shuffleControlAvailable,
+                repeatControlAvailable = snapshot.repeatControlAvailable,
+                isRemoteConnectPlayback = snapshot.isRemoteConnectPlayback,
                 title = snapshot.title,
                 artist = snapshot.artist,
                 album = snapshot.album,
@@ -829,14 +875,33 @@ class WebPlayerController(
         }
     }
 
-    private fun executeRepeatCommands(commands: List<TrackRepeatCommand>) {
+    private fun executeRepeatCommands(
+        commands: List<TrackRepeatCommand>,
+        isExplicitUserAction: Boolean = false,
+    ) {
+        val nowMs = clock.nowEpochMs()
         for (command in commands) {
             when (command) {
                 is TrackRepeatCommand.SetWebRepeatMode -> {
-                    sendBridgeCommand(
-                        type = COMMAND_SET_REPEAT,
-                        value = command.mode.toWireValue(),
-                    )
+                    val shouldSkip = synchronized(stateLock) {
+                        if (
+                            !isExplicitUserAction &&
+                            lastAutoRepeatCommandMode == command.mode &&
+                            (nowMs - lastAutoRepeatCommandMs) < REPEAT_COMMAND_COOLDOWN_MS
+                        ) {
+                            true
+                        } else {
+                            lastAutoRepeatCommandMode = command.mode
+                            lastAutoRepeatCommandMs = nowMs
+                            false
+                        }
+                    }
+                    if (!shouldSkip) {
+                        sendBridgeCommand(
+                            type = COMMAND_SET_REPEAT,
+                            value = command.mode.toWireValue(),
+                        )
+                    }
                 }
                 TrackRepeatCommand.FallbackRestartTrack -> {
                     sendBridgeCommand(type = COMMAND_RESTART_TRACK)
@@ -873,7 +938,7 @@ class WebPlayerController(
             applyRepeatSnapshotLocked(out.snapshot)
             out to out.snapshot.targetCount
         }
-        executeRepeatCommands(output.commands)
+        executeRepeatCommands(output.commands, isExplicitUserAction = true)
         scope.launch {
             settingsRepository.setDefaultRepeatCount(newTarget)
         }
@@ -983,6 +1048,7 @@ class WebPlayerController(
 
         private const val WEB_AD_MEDIA_ID = "spotify:ad:web"
         private const val BRIDGE_PRIORITY_WINDOW_MS = 3_000L
+        private const val REPEAT_COMMAND_COOLDOWN_MS = 1_200L
 
         private const val COMMAND_SET_SHUFFLE = "setShuffle"
         private const val COMMAND_SET_REPEAT = "setRepeat"
