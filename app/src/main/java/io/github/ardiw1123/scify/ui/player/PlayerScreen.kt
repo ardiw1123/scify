@@ -250,6 +250,8 @@ fun PlayerScreen(
                         onToggleRepeat = viewModel::toggleRepeat,
                         onDecrementRepeat = viewModel::decrementRepeatTarget,
                         onIncrementRepeat = viewModel::incrementRepeatTarget,
+                        onSetRepeatTarget = viewModel::setRepeatTarget,
+                        onResetRepeat = viewModel::resetRepeatTarget,
                         onOpenSpotify = viewModel::openSpotify,
                         onShowManualWebView = viewModel::showManualWebView,
                         onReconnect = viewModel::reconnectSession,
@@ -559,6 +561,8 @@ private fun NativeDashboardContent(
     onToggleRepeat: () -> Unit,
     onDecrementRepeat: () -> Unit,
     onIncrementRepeat: () -> Unit,
+    onSetRepeatTarget: (Int) -> Unit,
+    onResetRepeat: () -> Unit,
     onOpenSpotify: () -> Boolean,
     onShowManualWebView: () -> Unit,
     onReconnect: () -> Unit,
@@ -566,6 +570,7 @@ private fun NativeDashboardContent(
 ) {
     var openSpotifyFailed by rememberSaveable { mutableStateOf(false) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
+    var showRepeatInputDialog by rememberSaveable { mutableStateOf(false) }
     val extended = ScifyTheme.extendedColors
     val transportEnabled = uiState.controlsAvailable || uiState.isPlaying
     val shuffleEnabledControl = uiState.controlsAvailable && uiState.shuffleControlAvailable
@@ -731,8 +736,10 @@ private fun NativeDashboardContent(
                         currentPlayIndex = uiState.repeatCurrentPlayIndex,
                         targetCount = uiState.repeatTargetCount,
                         onToggleRepeat = onToggleRepeat,
+                        onOpenRepeatInput = { showRepeatInputDialog = true },
                         onDecrement = onDecrementRepeat,
                         onIncrement = onIncrementRepeat,
+                        onReset = onResetRepeat,
                     )
                 }
 
@@ -811,6 +818,21 @@ private fun NativeDashboardContent(
                 }
             }
         }
+    }
+
+    if (showRepeatInputDialog) {
+        RepeatCountInputDialog(
+            currentTargetCount = uiState.repeatTargetCount,
+            onDismiss = { showRepeatInputDialog = false },
+            onReset = {
+                showRepeatInputDialog = false
+                onResetRepeat()
+            },
+            onSave = { count ->
+                showRepeatInputDialog = false
+                onSetRepeatTarget(count)
+            },
+        )
     }
 
     if (showLogoutDialog) {
@@ -1186,6 +1208,7 @@ private fun ControlTogglePill(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RepeatControlGroup(
     repeatEnabled: Boolean,
@@ -1193,8 +1216,10 @@ private fun RepeatControlGroup(
     currentPlayIndex: Int,
     targetCount: Int,
     onToggleRepeat: () -> Unit,
+    onOpenRepeatInput: () -> Unit,
     onDecrement: () -> Unit,
     onIncrement: () -> Unit,
+    onReset: () -> Unit,
 ) {
     val extended = ScifyTheme.extendedColors
     val isActive = controlsAvailable && repeatEnabled
@@ -1222,10 +1247,11 @@ private fun RepeatControlGroup(
     } else {
         targetCount.toString()
     }
+    val editRepeatCd = stringResource(R.string.player_repeat_edit_cd)
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Surface(
             shape = ScifyShapes.Pill,
@@ -1273,7 +1299,15 @@ private fun RepeatControlGroup(
                 )
 
                 Box(
-                    modifier = Modifier.padding(start = 10.dp, end = 14.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = onOpenRepeatInput,
+                        )
+                        .semantics { contentDescription = editRepeatCd }
+                        .testTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS)
+                        .padding(start = 10.dp, end = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1281,7 +1315,6 @@ private fun RepeatControlGroup(
                         style = TabularNumeralStyle.copy(fontSize = 13.sp, lineHeight = 16.sp),
                         color = contentColor,
                         maxLines = 1,
-                        modifier = Modifier.testTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS),
                     )
                 }
             }
@@ -1302,6 +1335,53 @@ private fun RepeatControlGroup(
             onClick = onIncrement,
             testTag = ScifyTestTags.PLAYER_REPEAT_INCREMENT_BTN,
         )
+
+        ResetRepeatPillButton(
+            enabled = targetCount != TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT || repeatEnabled,
+            onClick = onReset,
+        )
+    }
+}
+
+@Composable
+private fun ResetRepeatPillButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val extended = ScifyTheme.extendedColors
+    val resetCd = stringResource(R.string.player_repeat_reset_cd)
+    val contentColor = if (enabled) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = if (enabled) extended.outlinePrimary else extended.outlineSubtle
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { contentDescription = resetCd }
+            .testTag(ScifyTestTags.PLAYER_REPEAT_RESET_BTN),
+        shape = ScifyShapes.Pill,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = contentColor,
+        border = BorderStroke(width = 1.dp, color = borderColor),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.player_repeat_reset_btn),
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
     }
 }
 

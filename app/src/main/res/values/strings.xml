@@ -183,6 +183,7 @@
 
     <string name="settings_about_section">About Scify</string>
     <string name="settings_version_format">Version %1$s</string>
+    <string name="settings_created_by">Created by ardiiw</string>
     <string name="settings_check_update_btn">Check for Update</string>
     <string name="settings_update_checking">Checking for updates...</string>
     <string name="settings_update_up_to_date_format">You are on the latest version (%1$s).</string>
@@ -205,6 +206,13 @@
     <string name="player_repeat_progress_format">%1$d/%2$d</string>
     <string name="player_repeat_dec_cd">Decrease repeat count</string>
     <string name="player_repeat_inc_cd">Increase repeat count</string>
+    <string name="player_repeat_reset_btn">Reset</string>
+    <string name="player_repeat_reset_cd">Reset repeat count to default</string>
+    <string name="player_repeat_edit_cd">Set repeat count</string>
+    <string name="player_repeat_dialog_title">Set Repeat Count</string>
+    <string name="player_repeat_dialog_desc">Enter how many times to play the track (%1$d to %2$d).</string>
+    <string name="player_repeat_input_label">Repeat count</string>
+    <string name="player_repeat_input_error">Enter a number between %1$d and %2$d.</string>
     <string name="player_reload_cd">Reload player</string>
     <string name="player_login_hint">Sign in to Spotify and open a track or playlist to enable Shuffle and Repeat controls.</string>
     <string name="player_auth_title">Connect your Spotify account</string>

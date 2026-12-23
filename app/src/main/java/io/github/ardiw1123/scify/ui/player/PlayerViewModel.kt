@@ -79,6 +79,14 @@ class PlayerViewModel(
         controller.decrementRepeatTarget()
     }
 
+    fun setRepeatTarget(count: Int) {
+        controller.setRepeatTarget(count)
+    }
+
+    fun resetRepeatTarget() {
+        controller.resetRepeatTarget()
+    }
+
     fun playPause() {
         controller.playPause()
     }

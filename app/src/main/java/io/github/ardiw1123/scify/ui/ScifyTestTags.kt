@@ -19,6 +19,11 @@ object ScifyTestTags {
     const val PLAYER_REPEAT_DECREMENT_BTN = "player_repeat_decrement_btn"
     const val PLAYER_REPEAT_INCREMENT_BTN = "player_repeat_increment_btn"
     const val PLAYER_REPEAT_PROGRESS = "player_repeat_progress"
+    const val PLAYER_REPEAT_RESET_BTN = "player_repeat_reset_btn"
+    const val PLAYER_REPEAT_INPUT_DIALOG = "player_repeat_input_dialog"
+    const val PLAYER_REPEAT_INPUT_FIELD = "player_repeat_input_field"
+    const val PLAYER_REPEAT_DIALOG_RESET_BTN = "player_repeat_dialog_reset_btn"
+    const val PLAYER_REPEAT_DIALOG_SAVE_BTN = "player_repeat_dialog_save_btn"
     const val PLAYER_RELOAD_BTN = "player_reload_btn"
     const val PLAYER_LOGIN_HINT = "player_login_hint"
     const val PLAYER_GECKOVIEW = "player_geckoview"
@@ -86,4 +91,5 @@ object ScifyTestTags {
     const val SETTINGS_CHECK_UPDATE_BTN = "settings_check_update_btn"
     const val SETTINGS_UPDATE_STATUS = "settings_update_status"
     const val SETTINGS_DOWNLOAD_UPDATE_BTN = "settings_download_update_btn"
+    const val SETTINGS_CREATED_BY = "settings_created_by"
 }

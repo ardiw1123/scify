@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -289,6 +290,28 @@ class WebPlayerE2ETest {
         )
         assertEquals("Track 2", controller.uiState.value.title)
         assertFalse(controller.uiState.value.repeatEnabled)
+
+        // Scenario 4b: Direct repeat input dialog sets target to 50, Reset pill returns target to 2 and disables repeat.
+        waitForTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_PROGRESS).performScrollTo().performClick()
+        waitForTag(ScifyTestTags.PLAYER_REPEAT_INPUT_DIALOG)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_INPUT_FIELD).performTextReplacement("50")
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_DIALOG_SAVE_BTN).performClick()
+        assertTrue(
+            "repeatTargetCount did not update to 50 via dialog; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.repeatTargetCount == 50
+            },
+        )
+        waitForTag(ScifyTestTags.PLAYER_REPEAT_RESET_BTN)
+        composeRule.onNodeWithTag(ScifyTestTags.PLAYER_REPEAT_RESET_BTN).performScrollTo().performClick()
+        assertTrue(
+            "repeatTargetCount did not reset to 2 with repeatEnabled == false; state=${controller.uiState.value}",
+            E2ETestHelpers.waitUntil(timeoutMs = 5_000L, pollIntervalMs = 40L) {
+                controller.uiState.value.repeatTargetCount == 2 &&
+                    !controller.uiState.value.repeatEnabled
+            },
+        )
 
         // Scenario 5: Ad mute <= 500 ms, audio restore <= 2000 ms, diagnostic logged with SignalSource.WebPlayer while hidden.
         waitForTag(ScifyTestTags.PLAYER_AUTOMUTE_BTN)

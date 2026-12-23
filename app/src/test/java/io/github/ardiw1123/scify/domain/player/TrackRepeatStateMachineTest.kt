@@ -300,4 +300,56 @@ class TrackRepeatStateMachineTest {
         assertEquals(2, settledOff.snapshot.currentPlayIndex)
         assertTrue(settledOff.commands.isEmpty())
     }
+
+    @Test
+    fun resetRepeatToDefaultDisablesActiveRepeatRestoresDefaultCountAndKeepsLastPlayback() {
+        val machine = TrackRepeatStateMachine(initialTargetCount = 50)
+        machine.onPlaybackSnapshot(trackSnapshot(positionMs = 10_000L))
+        machine.setRepeatEnabled(true)
+
+        val reset = machine.resetRepeatToDefault()
+        assertFalse(reset.snapshot.repeatEnabled)
+        assertFalse(reset.snapshot.armedWaitingForTrack)
+        assertEquals(TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT, reset.snapshot.targetCount)
+        assertEquals(0, reset.snapshot.currentPlayIndex)
+        assertEquals(
+            listOf(TrackRepeatCommand.SetWebRepeatMode(WebRepeatMode.Off)),
+            reset.commands,
+        )
+
+        val reEnabled = machine.setRepeatEnabled(true)
+        assertTrue(reEnabled.snapshot.repeatEnabled)
+        assertFalse(reEnabled.snapshot.armedWaitingForTrack)
+        assertEquals(1, reEnabled.snapshot.currentPlayIndex)
+        assertEquals(TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT, reEnabled.snapshot.targetCount)
+        assertEquals(
+            listOf(TrackRepeatCommand.SetWebRepeatMode(WebRepeatMode.Track)),
+            reEnabled.commands,
+        )
+    }
+
+    @Test
+    fun resetRepeatToDefaultWhenAlreadyDisabledRestoresDefaultWithoutCommands() {
+        val machine = TrackRepeatStateMachine(initialTargetCount = 99)
+
+        val reset = machine.resetRepeatToDefault()
+        assertFalse(reset.snapshot.repeatEnabled)
+        assertEquals(TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT, reset.snapshot.targetCount)
+        assertEquals(0, reset.snapshot.currentPlayIndex)
+        assertTrue(reset.commands.isEmpty())
+    }
+
+    @Test
+    fun setTargetCountDirectJumpAndClampsBounds() {
+        val machine = TrackRepeatStateMachine(initialTargetCount = 2)
+
+        val jumped = machine.setTargetCount(50)
+        assertEquals(50, jumped.snapshot.targetCount)
+
+        val belowMin = machine.setTargetCount(0)
+        assertEquals(TrackRepeatSnapshot.MIN_REPEAT_COUNT, belowMin.snapshot.targetCount)
+
+        val aboveMax = machine.setTargetCount(150)
+        assertEquals(TrackRepeatSnapshot.MAX_REPEAT_COUNT, aboveMax.snapshot.targetCount)
+    }
 }

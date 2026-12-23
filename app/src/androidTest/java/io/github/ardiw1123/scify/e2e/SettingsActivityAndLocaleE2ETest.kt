@@ -261,6 +261,10 @@ class SettingsActivityAndLocaleE2ETest {
         composeRule.onNodeWithText("Home").assertIsDisplayed()
         composeRule.onNodeWithText("Activity").assertIsDisplayed()
 
+        // 4b. Creator credit visible inside About Scify card
+        scrollSettingsTo(ScifyTestTags.SETTINGS_CREATED_BY)
+        composeRule.onNodeWithTag(ScifyTestTags.SETTINGS_CREATED_BY).assertIsDisplayed()
+
         // 5. Activity screen verification
         ensureActivityRecordExists()
 

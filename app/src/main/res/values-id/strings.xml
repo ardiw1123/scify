@@ -183,6 +183,7 @@
 
     <string name="settings_about_section">Tentang Scify</string>
     <string name="settings_version_format">Versi %1$s</string>
+    <string name="settings_created_by">Created by ardiiw</string>
     <string name="settings_check_update_btn">Periksa Pembaruan</string>
     <string name="settings_update_checking">Memeriksa pembaruan...</string>
     <string name="settings_update_up_to_date_format">Kamu sudah memakai versi terbaru (%1$s).</string>
@@ -205,6 +206,13 @@
     <string name="player_repeat_progress_format">%1$d/%2$d</string>
     <string name="player_repeat_dec_cd">Kurangi hitungan ulangi</string>
     <string name="player_repeat_inc_cd">Tambah hitungan ulangi</string>
+    <string name="player_repeat_reset_btn">Reset</string>
+    <string name="player_repeat_reset_cd">Reset jumlah ulangi ke default</string>
+    <string name="player_repeat_edit_cd">Atur jumlah ulangi</string>
+    <string name="player_repeat_dialog_title">Atur Jumlah Ulangi</string>
+    <string name="player_repeat_dialog_desc">Masukkan berapa kali lagu diputar (%1$d sampai %2$d).</string>
+    <string name="player_repeat_input_label">Jumlah ulangi</string>
+    <string name="player_repeat_input_error">Masukkan angka antara %1$d sampai %2$d.</string>
     <string name="player_reload_cd">Muat ulang pemutar</string>
     <string name="player_login_hint">Masuk ke Spotify dan buka lagu atau playlist untuk mengaktifkan kontrol Shuffle dan Ulangi.</string>
     <string name="player_auth_title">Hubungkan akun Spotify</string>

@@ -391,6 +391,13 @@ fun SettingsScreen(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.settings_created_by),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag(ScifyTestTags.SETTINGS_CREATED_BY),
+                            )
                             Spacer(modifier = Modifier.height(12.dp))
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),

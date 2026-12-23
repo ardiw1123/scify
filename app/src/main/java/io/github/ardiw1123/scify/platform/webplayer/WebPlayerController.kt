@@ -572,6 +572,30 @@ class WebPlayerController(
         updateRepeatTargetBy(-1)
     }
 
+    fun setRepeatTarget(count: Int) {
+        val (output, newTarget) = synchronized(stateLock) {
+            val out = repeatStateMachine.setTargetCount(count)
+            applyRepeatSnapshotLocked(out.snapshot)
+            out to out.snapshot.targetCount
+        }
+        executeRepeatCommands(output.commands, isExplicitUserAction = true)
+        scope.launch {
+            settingsRepository.setDefaultRepeatCount(newTarget)
+        }
+    }
+
+    fun resetRepeatTarget() {
+        val (output, newTarget) = synchronized(stateLock) {
+            val out = repeatStateMachine.resetRepeatToDefault()
+            applyRepeatSnapshotLocked(out.snapshot)
+            out to out.snapshot.targetCount
+        }
+        executeRepeatCommands(output.commands, isExplicitUserAction = true)
+        scope.launch {
+            settingsRepository.setDefaultRepeatCount(newTarget)
+        }
+    }
+
     fun toggleAutoMute() {
         val nextEnabled = synchronized(stateLock) {
             val updated = !latestAutoMuteEnabled

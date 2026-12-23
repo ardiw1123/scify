@@ -87,6 +87,18 @@ class TrackRepeatStateMachine(
         return TrackRepeatOutput(updated, commands)
     }
 
+    fun resetRepeatToDefault(): TrackRepeatOutput {
+        fallbackTriggeredForCurrentEnd = false
+        val commands = if (snapshot.repeatEnabled) {
+            listOf(TrackRepeatCommand.SetWebRepeatMode(WebRepeatMode.Off))
+        } else {
+            emptyList()
+        }
+        val updated = TrackRepeatSnapshot(targetCount = TrackRepeatSnapshot.DEFAULT_REPEAT_COUNT)
+        snapshot = updated
+        return TrackRepeatOutput(updated, commands)
+    }
+
     fun onPlaybackSnapshot(playback: WebPlaybackSnapshot): TrackRepeatOutput {
         if (playback.isAd) {
             return TrackRepeatOutput(snapshot, emptyList())
