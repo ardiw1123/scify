@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#0B0D0C" />
-  <title>Scify - Automatic Spotify Ad Muter for Android</title>
+  <title>Scify - Spotify Ad Muter and Scify Player for Android</title>
   <meta
     name="description"
-    content="Scify mutes Spotify ads automatically on Android and restores playback volume when music resumes. Runs 100% locally with no internet permission."
+    content="Scify mutes Spotify ads automatically on Android in offline Home mode, and adds the optional Scify Player tab with Free-account Shuffle, counted Repeat (2 to 99), and Spotify Connect."
   />
   <link rel="icon" href="/assets/scify-logo.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
@@ -34,8 +34,10 @@
         <span>Scify</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a class="nav-link" href="#about">About</a>
-        <a class="nav-cta" href="/download" download="scify-v1.0.2.apk">Download</a>
+        <a class="nav-link" href="#modes">Modes</a>
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#privacy">Privacy</a>
+        <a class="nav-cta" href="/download" download="scify-v1.2.0-arm64-v8a.apk">Download</a>
       </nav>
     </div>
   </header>
@@ -44,11 +46,12 @@
     <section id="top" class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <h1>Mute Spotify ads automatically.</h1>
+          <h1>Mute Spotify ads. Keep Shuffle and Repeat.</h1>
           <p class="hero-lead">
-            Scify listens to Spotify playback signals locally on your Android
-            device, mutes media volume during ad breaks, and restores your audio
-            when music returns.
+            Spotify ads go silent automatically, and your volume comes back as
+            soon as the music does. No login needed. On a Free account? Open
+            Scify Player to shuffle your playlists, repeat one song up to 99
+            times, and play from the Spotify app on your phone.
           </p>
 
           <div class="hero-actions">
@@ -56,7 +59,7 @@
               id="download-btn"
               class="btn-primary"
               href="/download"
-              download="scify-v1.0.2.apk"
+              download="scify-v1.2.0-arm64-v8a.apk"
             >
               Download APK
             </a>
@@ -64,7 +67,7 @@
             <div class="stats-card" id="stats-card" aria-live="polite">
               <span class="stats-label">Total downloads</span>
               <div class="stats-value-row">
-                <span id="download-count" class="stats-value">Loading download count...</span>
+                <span id="download-count" class="stats-value is-loading">Loading download count...</span>
                 <button
                   id="retry-stats-btn"
                   class="btn-retry"
@@ -78,82 +81,664 @@
           </div>
 
           <p id="release-meta" class="release-meta">
-            Version 1.0.2 &middot; 10.5 MB &middot; Android 8.0+
+            Version 1.2.0 &middot; 102.3 MB &middot; Android 8.0+
           </p>
         </div>
 
         <figure class="hero-preview">
-          <div class="phone-frame">
-            <img
-              src="/assets/scify-preview.webp"
-              alt="Scify Android app showing active protection and an ad segment muted"
-              width="560"
-              height="1206"
-              fetchpriority="high"
-              decoding="async"
-            />
+          <div class="preview-switcher" role="tablist" aria-label="App screen preview">
+            <button
+              id="preview-tab-home"
+              class="preview-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="preview-panel-home"
+              data-preview-target="home"
+            >
+              Home
+            </button>
+            <button
+              id="preview-tab-player"
+              class="preview-tab is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="preview-panel-player"
+              data-preview-target="player"
+            >
+              Scify Player
+            </button>
           </div>
-          <figcaption class="preview-caption">
-            Protection screen during an active muted ad segment
+
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <div
+                id="preview-panel-home"
+                class="phone-panel"
+                role="tabpanel"
+                aria-labelledby="preview-tab-home"
+                hidden
+              >
+                <div class="phone-page-title">Protection</div>
+
+                <div id="demo-home-hero" class="phone-card phone-card-hero is-active">
+                  <span id="demo-home-badge" class="phone-badge is-green">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+                      <path d="M12 3l7 2.8v5.5c0 4.2-2.9 7.6-7 9.2-4.1-1.6-7-5-7-9.2V5.8L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                      <path d="M8.8 12.2l2.1 2.1 4.4-4.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span id="demo-home-badge-text">Active</span>
+                  </span>
+                  <div id="demo-home-state-title" class="phone-hero-title">Active</div>
+                  <p id="demo-home-state-desc" class="phone-card-text">
+                    Scify is monitoring Spotify Playback Signals and muting detected Ad Segments automatically.
+                  </p>
+                  <button
+                    id="demo-home-toggle"
+                    class="phone-pill is-outline"
+                    type="button"
+                  >
+                    Pause
+                  </button>
+                </div>
+
+                <div class="phone-card">
+                  <div class="phone-card-title">Ad Segments muted this session</div>
+                  <div class="phone-counter">1</div>
+                  <p id="demo-home-mute-note" class="phone-note-amber">
+                    Managed Mute is active for the current Ad Segment.
+                  </p>
+                </div>
+
+                <div class="phone-card">
+                  <div class="phone-card-row">
+                    <div class="phone-card-title">Current Playback Signal</div>
+                    <span id="demo-signal-badge" class="phone-badge is-amber">
+                      Ad Playing
+                    </span>
+                  </div>
+                  <div id="demo-signal-title" class="phone-track-title">Advertisement</div>
+                  <div id="demo-signal-artist" class="phone-card-text">Unknown artist</div>
+                </div>
+              </div>
+
+              <div
+                id="preview-panel-player"
+                class="phone-panel"
+                role="tabpanel"
+                aria-labelledby="preview-tab-player"
+              >
+                <div class="phone-top-bar">
+                  <span class="phone-top-title">Scify Player</span>
+                  <button
+                    id="demo-automute-btn"
+                    class="phone-status-pill"
+                    type="button"
+                    aria-pressed="false"
+                  >
+                    Auto-Mute OFF
+                  </button>
+                </div>
+
+                <div class="phone-card">
+                  <div class="phone-card-title">Now Playing</div>
+                  <div class="phone-track-title">Demo playback controls</div>
+                  <div class="phone-card-text">
+                    <span id="demo-playback-label">Paused in preview</span>
+                  </div>
+                  <div class="phone-transport-row">
+                    <button
+                      id="demo-play-btn"
+                      class="phone-pill is-outline phone-play-pill"
+                      type="button"
+                      aria-pressed="false"
+                    >
+                      Play preview
+                    </button>
+                  </div>
+                </div>
+
+                <div class="phone-card">
+                  <div class="phone-card-title">Shuffle and Repeat</div>
+                  <div class="phone-control-stack">
+                    <button
+                      id="demo-shuffle-btn"
+                      class="phone-pill is-filled"
+                      type="button"
+                      aria-pressed="true"
+                    >
+                      Shuffle: ON
+                    </button>
+
+                    <div class="phone-repeat-row">
+                      <div class="phone-repeat-pill is-active" id="demo-repeat-pill">
+                        <button
+                          id="demo-repeat-toggle"
+                          class="phone-repeat-main"
+                          type="button"
+                          aria-pressed="true"
+                        >
+                          Repeat: ON
+                        </button>
+                        <span class="phone-repeat-sep" aria-hidden="true"></span>
+                        <span id="demo-repeat-progress" class="phone-repeat-count">1/3</span>
+                      </div>
+
+                      <div class="phone-stepper-row">
+                        <button
+                          id="demo-repeat-dec"
+                          class="phone-circle-btn"
+                          type="button"
+                          aria-label="Decrease repeat count"
+                        >
+                          -
+                        </button>
+                        <button
+                          id="demo-repeat-inc"
+                          class="phone-circle-btn"
+                          type="button"
+                          aria-label="Increase repeat count"
+                        >
+                          +
+                        </button>
+                        <button
+                          id="demo-repeat-reset"
+                          class="phone-pill is-outline phone-reset-pill"
+                          type="button"
+                        >
+                          Reset
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="phone-card">
+                  <div class="phone-card-title">Spotify Connect</div>
+                  <p class="phone-card-text">
+                    Open the Spotify app, tap Devices, and pick Scify Player to
+                    play music through Scify.
+                  </p>
+                </div>
+              </div>
+
+              <div class="phone-bottom-nav" aria-label="Preview bottom navigation">
+                <button
+                  id="phone-nav-home"
+                  class="phone-nav-item"
+                  type="button"
+                  data-preview-target="home"
+                  aria-pressed="false"
+                >
+                  <span class="phone-nav-icon">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                      <path d="M12 3l7 2.8v5.5c0 4.2-2.9 7.6-7 9.2-4.1-1.6-7-5-7-9.2V5.8L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                      <path d="M8.8 12.2l2.1 2.1 4.4-4.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                  <span>Home</span>
+                </button>
+
+                <button
+                  id="phone-nav-player"
+                  class="phone-nav-item is-active"
+                  type="button"
+                  data-preview-target="player"
+                  aria-pressed="true"
+                >
+                  <span class="phone-nav-icon">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="16" rx="4" stroke="currentColor" stroke-width="2" />
+                      <path d="M10 9l5 3-5 3V9z" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span>Player</span>
+                </button>
+
+                <span class="phone-nav-item is-static" aria-hidden="true">
+                  <span class="phone-nav-icon">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                      <rect x="4" y="12" width="3.5" height="8" rx="1" fill="currentColor" />
+                      <rect x="10.25" y="5" width="3.5" height="15" rx="1" fill="currentColor" />
+                      <rect x="16.5" y="9" width="3.5" height="11" rx="1" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span>Activity</span>
+                </span>
+
+                <span class="phone-nav-item is-static" aria-hidden="true">
+                  <span class="phone-nav-icon">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                      <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                      <circle cx="9" cy="7" r="2.2" fill="currentColor" />
+                      <circle cx="16" cy="12" r="2.2" fill="currentColor" />
+                      <circle cx="11" cy="17" r="2.2" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span>Settings</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <figcaption id="preview-caption" class="preview-caption">
+            Interactive preview: try Auto-Mute, Shuffle, and Repeat (2 to 99).
           </figcaption>
         </figure>
       </div>
     </section>
 
-    <section id="about" class="about-section" aria-labelledby="about-heading">
+    <section id="modes" class="modes-section" aria-labelledby="modes-heading">
+      <div class="container">
+        <div class="section-heading">
+          <h2 id="modes-heading">Two ways to listen</h2>
+          <p>
+            Use Home mode with the Spotify app you already have, or sign in once
+            to Scify Player for extra controls. Each mode has its own mute
+            switch, so you can use one or both.
+          </p>
+        </div>
+
+        <div class="modes-grid">
+          <article class="mode-card">
+            <div class="mode-card-header">
+              <h3>Home mode</h3>
+              <span class="mode-tag">No login needed</span>
+            </div>
+            <p class="mode-desc">
+              Works with the official Spotify app. Scify watches what Spotify is
+              playing and turns the volume down during ads.
+            </p>
+            <ul class="mode-points">
+              <li>Catches ads even when Spotify does not label them as ads.</li>
+              <li>No Spotify login inside Scify, and nothing is sent online.</li>
+              <li>Keeps working with the screen off or the phone in your pocket.</li>
+            </ul>
+          </article>
+
+          <article class="mode-card mode-card-featured">
+            <div class="mode-card-header">
+              <h3>Scify Player</h3>
+              <span class="mode-tag is-accent">Optional, sign in once</span>
+            </div>
+            <p class="mode-desc">
+              Spotify's web player runs inside Scify, with simple buttons on top
+              so you never deal with a browser.
+            </p>
+            <ul class="mode-points">
+              <li>Shuffle and repeat a song 2 to 99 times on a Free account.</li>
+              <li>Shows up in the Spotify app's device list as Scify Player, with controls on your lock screen.</li>
+              <li>Ad muting here starts off, so you decide when to turn it on.</li>
+              <li>Shows the page address so you can confirm it is really Spotify, plus a one-tap Log Out.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="about-section" aria-labelledby="features-heading">
       <div class="container about-grid">
         <div class="about-intro">
-          <h2 id="about-heading">About Scify</h2>
+          <h2 id="features-heading">What is in version 1.2.0</h2>
           <p>
-            Scify listens to Spotify Device Broadcast Status locally on your
-            device and controls your media stream without a VPN or external
-            server.
+            Made for everyday Spotify listening on your phone speaker, wired
+            earphones, or Bluetooth headset.
           </p>
           <p class="about-compat">
-            Requires Android 8.0 or newer and the standard Spotify app with
-            Device Broadcast Status enabled in Spotify Settings. Spotify Lite is
-            not supported.
+            Needs Android 8.0 or newer. For Home mode, use the regular Spotify
+            app (Spotify Lite is not supported) and turn on Device broadcast
+            status in Spotify Settings.
           </p>
+
+          <figure class="features-preview">
+            <div class="preview-switcher" role="tablist" aria-label="Activity and Settings preview">
+              <button
+                id="feature-tab-activity"
+                class="preview-tab feature-preview-tab is-active"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="feature-panel-activity"
+                data-feature-preview-target="activity"
+              >
+                Activity
+              </button>
+              <button
+                id="feature-tab-settings"
+                class="preview-tab feature-preview-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="feature-panel-settings"
+                data-feature-preview-target="settings"
+                tabindex="-1"
+              >
+                Settings
+              </button>
+            </div>
+
+            <div class="phone-frame">
+              <div class="phone-screen phone-screen-compact">
+                <div
+                  id="feature-panel-activity"
+                  class="phone-panel"
+                  role="tabpanel"
+                  aria-labelledby="feature-tab-activity"
+                >
+                  <div class="phone-page-title">Activity</div>
+
+                  <div class="phone-card">
+                    <div class="phone-card-title">Mute Statistics</div>
+                    <div class="demo-stats-grid">
+                      <div class="demo-stat-tile">
+                        <span class="demo-stat-label">Last 7 Days</span>
+                        <span class="demo-stat-value">18</span>
+                      </div>
+                      <div class="demo-stat-tile">
+                        <span class="demo-stat-label">Est. Muted</span>
+                        <span class="demo-stat-value">9 min</span>
+                      </div>
+                    </div>
+                    <p class="demo-sample-note">Sample preview data</p>
+                  </div>
+
+                  <div class="phone-card">
+                    <div class="phone-card-title">Muted ads per day</div>
+                    <div class="demo-bar-chart" role="img" aria-label="Sample 7-day bar chart of muted ads">
+                      <div class="demo-bar-col">
+                        <div class="demo-bar-track"><span class="demo-bar-fill" style="height: 35%"></span></div>
+                        <span class="demo-bar-day">Mon</span>
+                      </div>
+                      <div class="demo-bar-col">
+                        <div class="demo-bar-track"><span class="demo-bar-fill" style="height: 65%"></span></div>
+                        <span class="demo-bar-day">Tue</span>
+                      </div>
+                      <div class="demo-bar-col">
+                        <div class="demo-bar-track"><span class="demo-bar-fill" style="height: 45%"></span></div>
+                        <span class="demo-bar-day">Wed</span>
+                      </div>
+                      <div class="demo-bar-col">
+                        <div class="demo-bar-track"><span class="demo-bar-fill" style="height: 85%"></span></div>
+                        <span class="demo-bar-day">Thu</span>
+                      </div>
+                      <div class="demo-bar-col">
+                        <div class="demo-bar-track"><span class="demo-bar-fill" style="height: 50%"></span></div>
+                        <span class="demo-bar-day">Fri</span>
+                      </div>
+                      <div class="demo-bar-col">
+                        <div class="demo-bar-track"><span class="demo-bar-fill" style="height: 95%"></span></div>
+                        <span class="demo-bar-day">Sat</span>
+                      </div>
+                      <div class="demo-bar-col">
+                        <div class="demo-bar-track"><span class="demo-bar-fill" style="height: 60%"></span></div>
+                        <span class="demo-bar-day">Sun</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  id="feature-panel-settings"
+                  class="phone-panel"
+                  role="tabpanel"
+                  aria-labelledby="feature-tab-settings"
+                  hidden
+                >
+                  <div class="phone-page-title">Settings</div>
+
+                  <div class="phone-card">
+                    <div class="phone-card-title">Detection and Audio</div>
+                    <div class="demo-setting-row">
+                      <span class="demo-setting-label">Bluetooth Compatibility Mode</span>
+                      <button
+                        id="demo-bt-toggle"
+                        class="phone-status-pill is-on"
+                        type="button"
+                        aria-pressed="true"
+                      >
+                        ON
+                      </button>
+                    </div>
+                    <div class="demo-delay-section">
+                      <div class="demo-delay-header">
+                        <span class="demo-setting-label">Unmute Delay</span>
+                        <span id="demo-delay-value" class="demo-delay-value">0.4 s</span>
+                      </div>
+                      <div class="demo-delay-group" role="group" aria-label="Unmute Delay presets">
+                        <button
+                          class="demo-delay-btn is-active"
+                          type="button"
+                          data-delay-value="0.4 s"
+                          aria-pressed="true"
+                        >
+                          0.4 s
+                        </button>
+                        <button
+                          class="demo-delay-btn"
+                          type="button"
+                          data-delay-value="0.8 s"
+                          aria-pressed="false"
+                        >
+                          0.8 s
+                        </button>
+                        <button
+                          class="demo-delay-btn"
+                          type="button"
+                          data-delay-value="1.2 s"
+                          aria-pressed="false"
+                        >
+                          1.2 s
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="phone-card">
+                    <div class="phone-card-title">Theme and Language</div>
+                    <p class="phone-card-text">Theme: Dark</p>
+                    <p class="phone-card-text">Language: English / Bahasa Indonesia</p>
+                    <p class="demo-sample-note">Version 1.2.0</p>
+                  </div>
+                </div>
+
+                <div class="phone-bottom-nav" aria-label="Features preview bottom navigation">
+                  <span class="phone-nav-item is-static" aria-hidden="true">
+                    <span class="phone-nav-icon">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                        <path d="M12 3l7 2.8v5.5c0 4.2-2.9 7.6-7 9.2-4.1-1.6-7-5-7-9.2V5.8L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                        <path d="M8.8 12.2l2.1 2.1 4.4-4.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
+                    <span>Home</span>
+                  </span>
+
+                  <span class="phone-nav-item is-static" aria-hidden="true">
+                    <span class="phone-nav-icon">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                        <rect x="3" y="4" width="18" height="16" rx="4" stroke="currentColor" stroke-width="2" />
+                        <path d="M10 9l5 3-5 3V9z" fill="currentColor" />
+                      </svg>
+                    </span>
+                    <span>Player</span>
+                  </span>
+
+                  <button
+                    id="feature-nav-activity"
+                    class="phone-nav-item is-active"
+                    type="button"
+                    data-feature-preview-target="activity"
+                    aria-pressed="true"
+                  >
+                    <span class="phone-nav-icon">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                        <rect x="4" y="12" width="3.5" height="8" rx="1" fill="currentColor" />
+                        <rect x="10.25" y="5" width="3.5" height="15" rx="1" fill="currentColor" />
+                        <rect x="16.5" y="9" width="3.5" height="11" rx="1" fill="currentColor" />
+                      </svg>
+                    </span>
+                    <span>Activity</span>
+                  </button>
+
+                  <button
+                    id="feature-nav-settings"
+                    class="phone-nav-item"
+                    type="button"
+                    data-feature-preview-target="settings"
+                    aria-pressed="false"
+                  >
+                    <span class="phone-nav-icon">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                        <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                        <circle cx="9" cy="7" r="2.2" fill="currentColor" />
+                        <circle cx="16" cy="12" r="2.2" fill="currentColor" />
+                        <circle cx="11" cy="17" r="2.2" fill="currentColor" />
+                      </svg>
+                    </span>
+                    <span>Settings</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <figcaption id="feature-preview-caption" class="preview-caption">
+              Sample preview of Activity history and 7-day mute counts.
+            </figcaption>
+          </figure>
         </div>
 
         <ul class="feature-list">
           <li class="feature-row">
-            <h3>Automatic mute and restore</h3>
+            <h3>Ads muted automatically</h3>
             <p>
-              Mutes media volume during ad breaks and applies a configurable
-              unmute delay (200 to 1500 ms) so short pauses do not leak audio.
+              Scify turns ads down even when Spotify does not mark them as ads,
+              then brings the volume back when your song starts. You can choose
+              how long it waits before unmuting, from 0.2 to 1.5 seconds.
             </p>
           </li>
           <li class="feature-row">
-            <h3>100% offline, zero internet permission</h3>
+            <h3>Shuffle and repeat on a Free account</h3>
             <p>
-              Runs locally on your device with no internet permission in the
-              manifest, no account, and no analytics.
+              Turn on Shuffle, choose how many times a song repeats (2 to 99),
+              or type the number directly. Tap Reset to go back to the default.
             </p>
           </li>
           <li class="feature-row">
-            <h3>Bluetooth mode and Quick Settings</h3>
+            <h3>Play from the Spotify app</h3>
             <p>
-              Includes optional numeric volume restore for Bluetooth headsets,
-              plus an instant mute toggle inside the app and Quick Settings tile.
+              Open Devices in the Spotify app and choose Scify Player. Control
+              music from your lock screen or Bluetooth headset, and Scify
+              reopens the player by itself if your phone closes it.
             </p>
           </li>
           <li class="feature-row">
-            <h3>Custom ad patterns and local logs</h3>
+            <h3>Bluetooth fix and Quick Settings button</h3>
             <p>
-              Add safe-mode ad title rules and inspect 7-day mute counts and the
-              latest 50 playback transitions stored on your device.
+              If your headset ignores mute, Scify saves your volume, sets it to
+              zero during the ad, and restores it afterward. A Quick Settings
+              tile lets you mute instantly.
+            </p>
+          </li>
+          <li class="feature-row">
+            <h3>Your own ad rules, history, and updates</h3>
+            <p>
+              Add words to catch ads Scify misses, see how many ads were muted
+              in the last 7 days, switch between dark and light themes or
+              English and Indonesian, and check for new versions in Settings.
             </p>
           </li>
         </ul>
+      </div>
+    </section>
+
+    <section id="privacy" class="privacy-section" aria-labelledby="privacy-heading">
+      <div class="container privacy-grid">
+        <div class="privacy-copy">
+          <h2 id="privacy-heading">Privacy and permissions</h2>
+          <p>
+            Scify has no server of its own, no analytics, and no tracking. Home
+            mode works entirely on your phone without signing in to anything.
+          </p>
+          <p>
+            Scify Player keeps its own separate browser, so it never sees your
+            Chrome or Google account data. If you normally sign in to Spotify
+            with Google, you can enter your Spotify email and use a 6-digit code
+            instead.
+          </p>
+          <p>
+            Scify's helper script only runs on Spotify's web player page and
+            never on login pages. Tap Log Out / Clear Session at any time to
+            erase everything Scify Player saved.
+          </p>
+
+          <div class="perm-panel privacy-safeguards">
+            <h3>Built-in sign-in safeguards</h3>
+            <dl class="perm-list">
+              <div>
+                <dt>Visible web address</dt>
+                <dd>When signing in to Scify Player, a read-only address bar stays at the top so you can confirm you are on Spotify.</dd>
+              </div>
+              <div>
+                <dt>Separate from your phone</dt>
+                <dd>Cookies and site data stay inside Scify and never mix with Chrome or your Android Google account.</dd>
+              </div>
+              <div>
+                <dt>One-tap sign out</dt>
+                <dd>Log Out / Clear Session stops the background player and deletes all saved session data immediately.</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="privacy-panels">
+          <div class="perm-panel">
+            <h3>What Scify asks for</h3>
+            <dl class="perm-list">
+              <div>
+                <dt>Run in the background</dt>
+                <dd>Keeps ad muting and Scify Player working while the screen is off or you switch apps.</dd>
+              </div>
+              <div>
+                <dt>Internet access</dt>
+                <dd>Used only by Scify Player to open Spotify, and when you tap Check for Update in Settings.</dd>
+              </div>
+              <div>
+                <dt>Notifications</dt>
+                <dd>Shows a status notification with quick controls. Required on Android 13 and newer.</dd>
+              </div>
+              <div>
+                <dt>Battery exception (optional)</dt>
+                <dd>Stops your phone from closing Scify to save battery.</dd>
+              </div>
+              <div>
+                <dt>Keep audio playing</dt>
+                <dd>Lets music continue smoothly while your phone is locked.</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="perm-panel">
+            <h3>What Scify never asks for</h3>
+            <p class="perm-excluded-note">
+              Scify does not request any of these:
+            </p>
+            <ul class="perm-excluded-list">
+              <li>Reading your notifications</li>
+              <li>Accessibility access to control your screen</li>
+              <li>Starting automatically when your phone turns on</li>
+              <li>Reading or receiving SMS messages</li>
+              <li>Installing other apps</li>
+            </ul>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p id="footer-version">Scify &middot; Version 1.0.2</p>
-      <p>Offline Android utility</p>
+      <p id="footer-version">Scify &middot; Version 1.2.0</p>
+      <p>Android ad muter and Scify Player</p>
       <p class="footer-credit">Created by <span class="footer-author">ardiiw</span></p>
     </div>
   </footer>

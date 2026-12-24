@@ -1,9 +1,31 @@
 const GITHUB_RELEASES_API = "https://api.github.com/repos/ardiw1123/scify/releases";
-const FALLBACK_DOWNLOAD_URL =
-  "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.0.2.apk";
-const DEFAULT_VERSION = "1.0.2";
-const DEFAULT_FILE_NAME = "scify-v1.0.2.apk";
-const DEFAULT_SIZE_BYTES = 11056538;
+const SUPPORTED_ABIS = ["arm64-v8a", "armeabi-v7a", "x86_64"];
+const DEFAULT_ABI = "arm64-v8a";
+const DEFAULT_VERSION = "1.2.0";
+
+const FALLBACK_ASSETS = {
+  "arm64-v8a": {
+    fileName: "scify-v1.2.0-arm64-v8a.apk",
+    sizeBytes: 107282976,
+    downloadUrl:
+      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.0-arm64-v8a.apk",
+  },
+  "armeabi-v7a": {
+    fileName: "scify-v1.2.0-armeabi-v7a.apk",
+    sizeBytes: 104342902,
+    downloadUrl:
+      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.0-armeabi-v7a.apk",
+  },
+  x86_64: {
+    fileName: "scify-v1.2.0-x86_64.apk",
+    sizeBytes: 112382765,
+    downloadUrl:
+      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.0-x86_64.apk",
+  },
+};
+
+const DEFAULT_FILE_NAME = FALLBACK_ASSETS[DEFAULT_ABI].fileName;
+const DEFAULT_SIZE_BYTES = FALLBACK_ASSETS[DEFAULT_ABI].sizeBytes;
 const CACHE_TTL_MS = 300_000;
 const RATE_LIMIT_BACKOFF_MS = 60_000;
 const CACHE_KEY = "github_release_stats";
@@ -20,16 +42,100 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-function findApkAsset(release) {
+function normalizeAsset(asset) {
+  if (
+    !asset ||
+    typeof asset.name !== "string" ||
+    typeof asset.browser_download_url !== "string"
+  ) {
+    return null;
+  }
+  const sizeBytes =
+    typeof asset.size === "number" && Number.isFinite(asset.size) && asset.size > 0
+      ? asset.size
+      : 0;
+  return {
+    fileName: asset.name,
+    sizeBytes,
+    downloadUrl: asset.browser_download_url,
+  };
+}
+
+function extractReleaseApks(release) {
   if (!release || !Array.isArray(release.assets)) return null;
-  return (
-    release.assets.find(
-      (asset) =>
-        typeof asset?.name === "string" &&
-        asset.name.toLowerCase().endsWith(".apk") &&
-        typeof asset.browser_download_url === "string"
-    ) || null
+  const apkAssets = release.assets.filter(
+    (asset) =>
+      typeof asset?.name === "string" &&
+      asset.name.toLowerCase().endsWith(".apk") &&
+      typeof asset.browser_download_url === "string"
   );
+  if (apkAssets.length === 0) return null;
+
+  const map = {};
+  for (const abi of SUPPORTED_ABIS) {
+    const matched = apkAssets.find((asset) =>
+      asset.name.toLowerCase().includes(abi)
+    );
+    if (matched) {
+      map[abi] = normalizeAsset(matched);
+    }
+  }
+
+  if (!map[DEFAULT_ABI]) {
+    map[DEFAULT_ABI] = normalizeAsset(apkAssets[0]);
+  }
+
+  return map;
+}
+
+function buildPublicAssets(cachedAssets) {
+  const result = {};
+  for (const abi of SUPPORTED_ABIS) {
+    const cached = cachedAssets && cachedAssets[abi];
+    const fallback = FALLBACK_ASSETS[abi];
+    const fileName =
+      typeof cached?.fileName === "string" && cached.fileName.trim()
+        ? cached.fileName.trim()
+        : fallback.fileName;
+    const sizeBytes =
+      typeof cached?.sizeBytes === "number" && cached.sizeBytes > 0
+        ? cached.sizeBytes
+        : fallback.sizeBytes;
+    result[abi] = { fileName, sizeBytes };
+  }
+  return result;
+}
+
+function resolveDownloadTarget(releaseStats, abi) {
+  const fromCache = releaseStats?.assets?.[abi];
+  if (
+    fromCache &&
+    typeof fromCache.downloadUrl === "string" &&
+    fromCache.downloadUrl.trim() &&
+    typeof fromCache.fileName === "string" &&
+    fromCache.fileName.trim()
+  ) {
+    return {
+      downloadUrl: fromCache.downloadUrl.trim(),
+      fileName: fromCache.fileName.trim(),
+    };
+  }
+
+  if (
+    abi === DEFAULT_ABI &&
+    typeof releaseStats?.downloadUrl === "string" &&
+    releaseStats.downloadUrl.trim()
+  ) {
+    return {
+      downloadUrl: releaseStats.downloadUrl.trim(),
+      fileName: releaseStats?.fileName || FALLBACK_ASSETS[DEFAULT_ABI].fileName,
+    };
+  }
+
+  return {
+    downloadUrl: FALLBACK_ASSETS[abi].downloadUrl,
+    fileName: FALLBACK_ASSETS[abi].fileName,
+  };
 }
 
 async function getReleaseStats(env, forceRefresh = false) {
@@ -107,12 +213,12 @@ async function getReleaseStats(env, forceRefresh = false) {
     }
 
     let latestRelease = null;
-    let latestApk = null;
+    let latestAssets = null;
     for (const release of publishedReleases) {
-      const apk = findApkAsset(release);
-      if (apk) {
+      const extracted = extractReleaseApks(release);
+      if (extracted) {
         latestRelease = release;
-        latestApk = apk;
+        latestAssets = extracted;
         break;
       }
     }
@@ -120,15 +226,30 @@ async function getReleaseStats(env, forceRefresh = false) {
     const rawTag =
       typeof latestRelease?.tag_name === "string" ? latestRelease.tag_name.trim() : "";
     const version = rawTag.replace(/^v/i, "") || cached?.version || DEFAULT_VERSION;
+    const defaultAsset = latestAssets?.[DEFAULT_ABI] || null;
+
+    const mergedAssets = {};
+    for (const abi of SUPPORTED_ABIS) {
+      const item = latestAssets?.[abi] || cached?.assets?.[abi] || FALLBACK_ASSETS[abi];
+      mergedAssets[abi] = {
+        fileName: item.fileName,
+        sizeBytes: item.sizeBytes > 0 ? item.sizeBytes : FALLBACK_ASSETS[abi].sizeBytes,
+        downloadUrl: item.downloadUrl,
+      };
+    }
 
     const fresh = {
       version,
-      fileName: latestApk?.name || cached?.fileName || DEFAULT_FILE_NAME,
+      fileName: defaultAsset?.fileName || cached?.fileName || DEFAULT_FILE_NAME,
       sizeBytes:
-        typeof latestApk?.size === "number" && latestApk.size > 0
-          ? latestApk.size
+        defaultAsset?.sizeBytes > 0
+          ? defaultAsset.sizeBytes
           : cached?.sizeBytes || DEFAULT_SIZE_BYTES,
-      downloadUrl: latestApk?.browser_download_url || cached?.downloadUrl || FALLBACK_DOWNLOAD_URL,
+      downloadUrl:
+        defaultAsset?.downloadUrl ||
+        cached?.downloadUrl ||
+        FALLBACK_ASSETS[DEFAULT_ABI].downloadUrl,
+      assets: mergedAssets,
       githubDownloads,
       etag: response.headers.get("ETag") || cached?.etag || null,
       fetchedAt: Date.now(),
@@ -180,20 +301,38 @@ async function handleStats(env) {
       ? releaseStats.githubDownloads
       : 0;
   const downloads = Math.max(githubDownloads, localClicks);
+  const publicAssets = buildPublicAssets(releaseStats?.assets);
 
   return jsonResponse({
     downloads,
     version: releaseStats?.version || DEFAULT_VERSION,
-    fileName: releaseStats?.fileName || DEFAULT_FILE_NAME,
-    sizeBytes: releaseStats?.sizeBytes || DEFAULT_SIZE_BYTES,
+    fileName: releaseStats?.fileName || publicAssets[DEFAULT_ABI].fileName,
+    sizeBytes: releaseStats?.sizeBytes || publicAssets[DEFAULT_ABI].sizeBytes,
+    assets: publicAssets,
     updatedAt: releaseStats?.fetchedAt || Date.now(),
   });
 }
 
-async function handleDownload(request, env, ctx) {
+async function handleDownload(request, env, ctx, url) {
+  const rawAbi = url.searchParams.get("abi");
+  const normalizedAbi = typeof rawAbi === "string" ? rawAbi.trim().toLowerCase() : "";
+  const abi = normalizedAbi === "" ? DEFAULT_ABI : normalizedAbi;
+
+  if (!SUPPORTED_ABIS.includes(abi)) {
+    return new Response(
+      `Unsupported ABI "${normalizedAbi}". Use one of: ${SUPPORTED_ABIS.join(", ")}.`,
+      {
+        status: 400,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      }
+    );
+  }
+
   const releaseStats = await getReleaseStats(env);
-  const downloadUrl = releaseStats?.downloadUrl || FALLBACK_DOWNLOAD_URL;
-  const fileName = releaseStats?.fileName || DEFAULT_FILE_NAME;
+  const { downloadUrl, fileName } = resolveDownloadTarget(releaseStats, abi);
 
   let upstream;
   try {
@@ -205,7 +344,7 @@ async function handleDownload(request, env, ctx) {
       redirect: "follow",
     });
   } catch (err) {
-    console.error(JSON.stringify({ event: "download_fetch_error", message: String(err) }));
+    console.error(JSON.stringify({ event: "download_fetch_error", abi, message: String(err) }));
     return new Response("Download temporarily unavailable. Please try again.", {
       status: 502,
       headers: {
@@ -217,7 +356,7 @@ async function handleDownload(request, env, ctx) {
 
   if (!upstream.ok) {
     console.warn(
-      JSON.stringify({ event: "download_upstream_non_ok", status: upstream.status })
+      JSON.stringify({ event: "download_upstream_non_ok", abi, status: upstream.status })
     );
     return new Response("Download temporarily unavailable. Please try again.", {
       status: 502,
@@ -267,7 +406,7 @@ export default {
           headers: { Allow: "GET, HEAD" },
         });
       }
-      return handleDownload(request, env, ctx);
+      return handleDownload(request, env, ctx, url);
     }
 
     return env.ASSETS.fetch(request);
