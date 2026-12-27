@@ -967,4 +967,26 @@ class ProtectionCoordinatorTest {
             harness.coordinator.uiState.value.classification,
         )
     }
+
+    @Test
+    fun parseBroadcastDurationAndTimestampRejectOverflowAndInvalidValues() {
+        assertEquals(0L, ProtectionCoordinator.parseBroadcastDurationMs(-100L))
+        assertEquals(0L, ProtectionCoordinator.parseBroadcastDurationMs(Double.NaN))
+        assertEquals(0L, ProtectionCoordinator.parseBroadcastDurationMs(Double.POSITIVE_INFINITY))
+        assertEquals(
+            ProtectionCoordinator.MAX_BROADCAST_DURATION_MS,
+            ProtectionCoordinator.parseBroadcastDurationMs(Long.MAX_VALUE),
+        )
+        assertEquals(
+            ProtectionCoordinator.MAX_BROADCAST_DURATION_MS,
+            ProtectionCoordinator.parseBroadcastDurationMs("999999999999999"),
+        )
+        assertEquals(180_000L, ProtectionCoordinator.parseBroadcastDurationMs("180000"))
+
+        val now = 1_700_000_000_000L
+        assertEquals(now - 5_000L, ProtectionCoordinator.parseBroadcastTimestampMs(now - 5_000L, now))
+        assertEquals(null, ProtectionCoordinator.parseBroadcastTimestampMs(0L, now))
+        assertEquals(null, ProtectionCoordinator.parseBroadcastTimestampMs(-500L, now))
+        assertEquals(null, ProtectionCoordinator.parseBroadcastTimestampMs(Long.MAX_VALUE, now))
+    }
 }

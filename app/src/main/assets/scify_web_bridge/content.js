@@ -309,10 +309,21 @@
     };
   }
 
+  function allowTestFixtureHooks() {
+    return (
+      typeof window !== "undefined" &&
+      window.location &&
+      window.location.protocol === "http:" &&
+      window.location.hostname === "127.0.0.1"
+    );
+  }
+
   function detectRemoteConnectPlayback() {
-    const markerEl = document.querySelector("[data-scify-remote-connect]");
-    if (markerEl) {
-      return markerEl.getAttribute("data-scify-remote-connect") === "true";
+    if (allowTestFixtureHooks()) {
+      const markerEl = document.querySelector("[data-scify-remote-connect]");
+      if (markerEl) {
+        return markerEl.getAttribute("data-scify-remote-connect") === "true";
+      }
     }
     const connectCandidates = document.querySelectorAll(
       '[data-testid="connect-bar"], [data-testid="remote-device-picker"], footer [aria-live="polite"], footer [data-testid="device-picker-bar"]',
@@ -357,7 +368,7 @@
         return true;
       }
     }
-    if (document.querySelector('[data-scify-ad="true"]') !== null) {
+    if (allowTestFixtureHooks() && document.querySelector('[data-scify-ad="true"]') !== null) {
       return true;
     }
     const normalizedTitle = title.trim().toLowerCase();
@@ -373,9 +384,11 @@
   }
 
   function detectLoggedIn(controlsAvailable) {
-    const markerEl = document.querySelector("[data-scify-logged-in]");
-    if (markerEl) {
-      return markerEl.getAttribute("data-scify-logged-in") === "true";
+    if (allowTestFixtureHooks()) {
+      const markerEl = document.querySelector("[data-scify-logged-in]");
+      if (markerEl) {
+        return markerEl.getAttribute("data-scify-logged-in") === "true";
+      }
     }
     if (document.querySelector('[data-testid="login-button"]') !== null) {
       return false;
@@ -656,7 +669,7 @@
   }
 
   function pickObserverTarget() {
-    if (document.querySelector("[data-scify-logged-in]") !== null) {
+    if (allowTestFixtureHooks() && document.querySelector("[data-scify-logged-in]") !== null) {
       return document.body || document.documentElement;
     }
     return getPlayerBarRoot() || document.body || document.documentElement;

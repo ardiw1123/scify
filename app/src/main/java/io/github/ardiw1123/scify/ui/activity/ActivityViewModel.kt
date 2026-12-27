@@ -81,22 +81,44 @@ class ActivityViewModel(
         if (entries.isEmpty()) return ""
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
             .withZone(ZoneId.systemDefault())
-        return entries.joinToString(separator = "\n") { entry ->
+        val builder = StringBuilder()
+        for (entry in entries) {
             val timestamp = formatter.format(Instant.ofEpochMilli(entry.timestampMs))
             val durationLabel = if (entry.durationMs > 0L) {
                 "${entry.durationMs / 1000L}s"
             } else {
                 "unknown"
             }
-            val title = entry.title.ifBlank { "(blank)" }
-            val artist = entry.artist.ifBlank { "(blank)" }
-            "[$timestamp] ${entry.classification.name} | ${entry.action.name} | " +
+            val title = sanitizeClipboardField(entry.title).ifBlank { "(blank)" }
+            val artist = sanitizeClipboardField(entry.artist).ifBlank { "(blank)" }
+            val line = "[$timestamp] ${entry.classification.name} | ${entry.action.name} | " +
                 "reason=${entry.reason.name} | source=${entry.source.name} | " +
                 "title=\"$title\" | artist=\"$artist\" | duration=$durationLabel"
+            val nextLen = builder.length + (if (builder.isEmpty()) 0 else 1) + line.length
+            if (nextLen > MAX_CLIPBOARD_CHARS) {
+                break
+            }
+            if (builder.isNotEmpty()) {
+                builder.append('\n')
+            }
+            builder.append(line)
         }
+        return builder.toString()
     }
 
+    private fun sanitizeClipboardField(raw: String): String = raw
+        .replace('\r', ' ')
+        .replace('\n', ' ')
+        .replace('\u0000', ' ')
+        .replace('"', '\'')
+        .replace('|', '/')
+        .trim()
+        .take(MAX_CLIPBOARD_FIELD_LENGTH)
+
     companion object {
+        private const val MAX_CLIPBOARD_FIELD_LENGTH = 256
+        private const val MAX_CLIPBOARD_CHARS = 65_536
+
         fun factory(container: ScifyAppContainer): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

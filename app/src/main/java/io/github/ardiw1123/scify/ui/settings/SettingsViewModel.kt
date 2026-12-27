@@ -182,6 +182,10 @@ class SettingsViewModel(
         }
     }
 
+    fun reportUpdateError(message: String) {
+        _updateState.value = UpdateUiState.Error(message)
+    }
+
     companion object {
         fun factory(container: ScifyAppContainer): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

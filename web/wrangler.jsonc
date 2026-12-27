@@ -3,6 +3,8 @@
   "name": "scify",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-18",
+  "workers_dev": false,
+  "preview_urls": false,
   "routes": [
     {
       "pattern": "scify-download.my.id",

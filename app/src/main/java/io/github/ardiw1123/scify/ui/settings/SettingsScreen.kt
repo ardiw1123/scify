@@ -65,6 +65,8 @@ import io.github.ardiw1123.scify.di.ScifyAppContainer
 import io.github.ardiw1123.scify.domain.model.CustomAdPattern
 import io.github.ardiw1123.scify.domain.model.DetectionSettings
 import io.github.ardiw1123.scify.domain.model.PatternMatchMode
+import io.github.ardiw1123.scify.platform.security.ApkSignatureStatus
+import io.github.ardiw1123.scify.platform.security.ApkSignatureVerifier
 import io.github.ardiw1123.scify.platform.update.AppUpdateChecker
 import io.github.ardiw1123.scify.ui.ScifyTestTags
 import io.github.ardiw1123.scify.ui.components.ScifyButtonVariant
@@ -88,6 +90,9 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val contextForUpdate = LocalContext.current
+    val signatureStatus = remember(contextForUpdate) {
+        ApkSignatureVerifier.verify(contextForUpdate)
+    }
 
     var showPatternDialog by rememberSaveable { mutableStateOf(false) }
     var editingPatternId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -398,6 +403,14 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.testTag(ScifyTestTags.SETTINGS_CREATED_BY),
                             )
+                            if (signatureStatus == ApkSignatureStatus.Unofficial) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_unofficial_build_warning),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ScifyTheme.extendedColors.errorText,
+                                )
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -514,13 +527,18 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         viewModel.dismissUpdateDialog()
-                        runCatching {
+                        val launched = runCatching {
                             contextForUpdate.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
                                     Uri.parse(availableUpdate.release.downloadUrl),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
+                        }
+                        if (launched.isFailure) {
+                            viewModel.reportUpdateError("No browser available")
                         }
                     },
                     modifier = Modifier

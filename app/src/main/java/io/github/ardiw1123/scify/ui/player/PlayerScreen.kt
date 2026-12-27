@@ -160,6 +160,7 @@ fun PlayerScreen(
                         },
                     ),
                     pageUrl = uiState.pageUrl,
+                    isSecureConnection = uiState.isSecureConnection,
                     actionLabel = stringResource(
                         if (isLoginOverlay) {
                             R.string.player_login_cancel_btn
@@ -278,6 +279,7 @@ fun PlayerScreen(
 private fun BrowserOverlayHeader(
     title: String,
     pageUrl: String,
+    isSecureConnection: Boolean,
     actionLabel: String,
     actionTestTag: String,
     onAction: () -> Unit,
@@ -325,7 +327,8 @@ private fun BrowserOverlayHeader(
             }
 
             if (displayAddress.label.isNotBlank()) {
-                val lockTint = if (displayAddress.isHttps) {
+                val isSecure = displayAddress.isHttps && isSecureConnection
+                val lockTint = if (isSecure) {
                     extended.primaryText
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -340,7 +343,7 @@ private fun BrowserOverlayHeader(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (displayAddress.isHttps) extended.primaryText else extended.outlineSubtle,
+                        color = if (isSecure) extended.primaryText else extended.outlineSubtle,
                     ),
                     shadowElevation = 0.dp,
                     tonalElevation = 0.dp,
@@ -354,11 +357,11 @@ private fun BrowserOverlayHeader(
                     ) {
                         LockGlyph(
                             tint = lockTint,
-                            closed = displayAddress.isHttps,
+                            closed = isSecure,
                             modifier = Modifier
                                 .size(14.dp)
                                 .then(
-                                    if (displayAddress.isHttps) {
+                                    if (isSecure) {
                                         Modifier.semantics { contentDescription = httpsCd }
                                     } else {
                                         Modifier

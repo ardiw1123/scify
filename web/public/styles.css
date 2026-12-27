@@ -1,3 +1,27 @@
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/satoshi-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #0B0D0C;
   --surface: #151917;
@@ -1053,6 +1077,14 @@ button.phone-nav-item {
   flex-direction: column;
   gap: 16px;
 }
+
+.bar-h-35 { height: 35%; }
+.bar-h-45 { height: 45%; }
+.bar-h-50 { height: 50%; }
+.bar-h-60 { height: 60%; }
+.bar-h-65 { height: 65%; }
+.bar-h-85 { height: 85%; }
+.bar-h-95 { height: 95%; }
 
 .privacy-safeguards {
   margin-top: 24px;

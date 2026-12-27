@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import java.util.Locale
 
 data class OemBatteryTarget(
     val vendorName: String,
@@ -48,14 +50,23 @@ class OemBatteryIntents(
 
     private fun buildCandidateTargets(): List<OemBatteryTarget> {
         val pkgUri = Uri.parse("package:${context.packageName}")
-        return listOf(
-            // 1. Xiaomi / Redmi / Poco
-            OemBatteryTarget(
+        val manufacturer = runCatching { Build.MANUFACTURER }.getOrNull()
+            ?.trim()
+            ?.lowercase(Locale.US)
+            .orEmpty()
+        val isXiaomiFamily = manufacturer == "xiaomi" || manufacturer == "redmi" || manufacturer == "poco"
+        val targets = mutableListOf<OemBatteryTarget>()
+        // 1. Xiaomi / Redmi / Poco
+        if (isXiaomiFamily) {
+            targets += OemBatteryTarget(
                 vendorName = "Xiaomi",
                 guidanceKey = "oem_xiaomi_autostart",
                 intent = Intent("miui.intent.action.OP_AUTO_START")
+                    .setPackage("com.miui.securitycenter")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            ),
+            )
+        }
+        targets += listOf(
             OemBatteryTarget(
                 vendorName = "Xiaomi",
                 guidanceKey = "oem_xiaomi_battery",
@@ -188,6 +199,7 @@ class OemBatteryIntents(
             ),
             fallbackAppDetailsTarget(),
         )
+        return targets
     }
 
     private fun fallbackAppDetailsTarget(): OemBatteryTarget = OemBatteryTarget(

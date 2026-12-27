@@ -3,6 +3,31 @@
   const contentPorts = new Set();
   let nativePort = null;
 
+  function isAllowedSenderUrl(rawUrl) {
+    if (typeof rawUrl !== "string" || !rawUrl) {
+      return false;
+    }
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.username !== "" || parsed.password !== "") {
+        return false;
+      }
+      if (
+        parsed.protocol === "https:" &&
+        parsed.hostname === "open.spotify.com" &&
+        (parsed.port === "" || parsed.port === "443")
+      ) {
+        return true;
+      }
+      if (parsed.protocol === "http:" && parsed.hostname === "127.0.0.1") {
+        return true;
+      }
+      return false;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function parseIncomingMessage(message) {
     if (typeof message === "string") {
       try {
@@ -50,12 +75,31 @@
 
   browser.runtime.onConnect.addListener((port) => {
     if (port.name !== "scify-content") {
+      try {
+        port.disconnect();
+      } catch (_err) {
+        // ignore
+      }
+      return;
+    }
+    const sender = port.sender;
+    const senderIdOk = Boolean(sender && sender.id === browser.runtime.id);
+    const senderUrlOk = Boolean(sender && isAllowedSenderUrl(sender.url || (sender.tab && sender.tab.url)));
+    if (!senderIdOk || !senderUrlOk) {
+      try {
+        port.disconnect();
+      } catch (_err) {
+        // ignore
+      }
       return;
     }
     contentPorts.add(port);
     ensureNativePort();
 
     port.onMessage.addListener((message) => {
+      if (!contentPorts.has(port)) {
+        return;
+      }
       const native = ensureNativePort();
       if (!native) {
         return;

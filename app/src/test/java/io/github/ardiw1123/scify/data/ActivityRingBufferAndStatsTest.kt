@@ -236,4 +236,36 @@ class ActivityRingBufferAndStatsTest {
         assertEquals(0, rolledOverStats.lastSevenDaysMutedSegments)
         assertEquals((101L..107L).toList(), rolledOverStats.dailyBuckets.map { it.epochDay })
     }
+
+    @Test
+    fun recordedAdMute_saturatesCountersAndCapsDuration() {
+        val saturated = PersistedActivityData(
+            allTimeMutedSegments = Int.MAX_VALUE,
+            allTimeEstimatedMutedMs = Long.MAX_VALUE - 10L,
+            dailyBuckets = listOf(
+                DailyMuteBucketDto(
+                    epochDay = 500L,
+                    mutedSegments = Int.MAX_VALUE,
+                    estimatedMutedMs = Long.MAX_VALUE - 10L,
+                ),
+            ),
+        ).withRecordedAdMute(epochDay = 500L, estimatedDurationMs = Long.MAX_VALUE)
+
+        assertEquals(Int.MAX_VALUE, saturated.allTimeMutedSegments)
+        assertEquals(Long.MAX_VALUE, saturated.allTimeEstimatedMutedMs)
+        assertEquals(Int.MAX_VALUE, saturated.dailyBuckets.single().mutedSegments)
+        assertEquals(Long.MAX_VALUE, saturated.dailyBuckets.single().estimatedMutedMs)
+
+        val capped = PersistedActivityData()
+            .withRecordedAdMute(epochDay = 500L, estimatedDurationMs = Long.MAX_VALUE)
+        assertEquals(MAX_MUTE_DURATION_MS, capped.allTimeEstimatedMutedMs)
+
+        val longEntry = DiagnosticEntryDto.fromDomain(
+            entry(1).copy(title = "T".repeat(400) + "\nbad", artist = "A".repeat(400) + "\r\u0000"),
+        )
+        assertEquals(MAX_DIAGNOSTIC_FIELD_LENGTH, longEntry.title.length)
+        assertEquals(MAX_DIAGNOSTIC_FIELD_LENGTH, longEntry.artist.length)
+        assertTrue(!longEntry.title.contains('\n'))
+        assertTrue(!longEntry.artist.contains('\u0000'))
+    }
 }

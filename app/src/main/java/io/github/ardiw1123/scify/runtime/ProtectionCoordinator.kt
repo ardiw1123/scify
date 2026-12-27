@@ -19,6 +19,7 @@ import io.github.ardiw1123.scify.platform.permission.PermissionChecker
 import io.github.ardiw1123.scify.platform.spotify.SpotifyBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +79,10 @@ class ProtectionCoordinator(
         initialValue = ScifySettings(),
     )
 
-    private val persistenceChannel = Channel<DetectorCommand>(Channel.UNLIMITED)
+    private val persistenceChannel = Channel<DetectorCommand>(
+        capacity = PERSISTENCE_CHANNEL_CAPACITY,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     private val _uiState = MutableStateFlow(ProtectionUiState())
     val uiState: StateFlow<ProtectionUiState> = _uiState.asStateFlow()
@@ -534,25 +538,29 @@ class ProtectionCoordinator(
         }
 
         val elapsedSinceSentMs = signal.timeSentMs
-            ?.let { (signal.timestampMs - it).coerceAtLeast(0L) }
+            ?.let { sent ->
+                if (signal.timestampMs <= sent) 0L else (signal.timestampMs - sent).coerceAtMost(MAX_BROADCAST_DURATION_MS)
+            }
             ?: 0L
 
+        val safeDurationMs = signal.durationMs.coerceIn(0L, MAX_BROADCAST_DURATION_MS)
         if (
             signal.isPlaying &&
             (classification == PlaybackClassification.TrackPlaying ||
                 classification == PlaybackClassification.UnmutePending)
         ) {
-            val positionMs = (signal.playbackPositionMs ?: 0L).coerceIn(0L, signal.durationMs)
-            val remainingMs = signal.durationMs - positionMs - elapsedSinceSentMs
+            val positionMs = (signal.playbackPositionMs ?: 0L).coerceIn(0L, safeDurationMs)
+            val remainingMs = safeDurationMs - positionMs - elapsedSinceSentMs
             if (remainingMs >= -STALE_BROADCAST_TOLERANCE_MS) {
-                val delayMs = (remainingMs + TRACK_END_GRACE_MS).coerceAtLeast(TRACK_END_MIN_DELAY_MS)
+                val delayMs = (remainingMs + TRACK_END_GRACE_MS)
+                    .coerceIn(TRACK_END_MIN_DELAY_MS, MAX_BROADCAST_DURATION_MS)
                 scheduleTrackBoundaryCheckLocked(delayMs, signal.timestampMs)
             }
         } else if (!signal.isPlaying && classification == PlaybackClassification.Idle) {
             val positionMs = signal.playbackPositionMs ?: -1L
             if (
-                positionMs >= 0L &&
-                (signal.durationMs - positionMs) <= TRACK_END_NEAR_THRESHOLD_MS &&
+                positionMs in 0L..safeDurationMs &&
+                (safeDurationMs - positionMs) <= TRACK_END_NEAR_THRESHOLD_MS &&
                 elapsedSinceSentMs <= STALE_BROADCAST_TOLERANCE_MS
             ) {
                 scheduleTrackBoundaryCheckLocked(TRACK_END_POST_PAUSE_CHECK_MS, signal.timestampMs)
@@ -691,10 +699,10 @@ class ProtectionCoordinator(
             managedMuteActive = snapshot.managedMuteActive,
             manualOverrideActive = snapshot.manualOverrideActive,
             emergencyMuted = emergencyMuted,
-            currentTitle = lastSignal?.title?.trim().orEmpty(),
-            currentArtist = lastSignal?.artist?.trim().orEmpty(),
-            currentAlbum = lastSignal?.album?.trim().orEmpty(),
-            currentDurationMs = lastSignal?.durationMs?.coerceAtLeast(0L) ?: 0L,
+            currentTitle = sanitizeUiField(lastSignal?.title),
+            currentArtist = sanitizeUiField(lastSignal?.artist),
+            currentAlbum = sanitizeUiField(lastSignal?.album),
+            currentDurationMs = lastSignal?.durationMs?.coerceIn(0L, MAX_BROADCAST_DURATION_MS) ?: 0L,
             isSpotifyPlaying = lastSignal?.isPlaying == true,
             lastReason = snapshot.lastReason,
             permissionRevokedError = permissionRevokedError,
@@ -733,13 +741,45 @@ class ProtectionCoordinator(
         const val TRACK_BOUNDARY_RETRY_DELAY_MS = 800L
         const val BOUNDARY_SILENCE_POLL_MS = 2_000L
         const val BOUNDARY_SILENCE_RESTORE_POLLS = 3
+        const val MAX_BROADCAST_DURATION_MS = 86_400_000L
+        const val MAX_UI_METADATA_LENGTH = 256
+        private const val PERSISTENCE_CHANNEL_CAPACITY = 256
+        private const val MAX_TIME_SENT_SKEW_MS = 86_400_000L
 
-        fun parseBroadcastDurationMs(rawLength: Any?): Long = when (rawLength) {
-            is Long -> rawLength.coerceAtLeast(0L)
-            is Int -> rawLength.toLong().coerceAtLeast(0L)
-            is Number -> rawLength.toLong().coerceAtLeast(0L)
-            is String -> rawLength.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
-            else -> 0L
+        private fun sanitizeUiField(raw: String?): String = raw
+            ?.replace('\r', ' ')
+            ?.replace('\n', ' ')
+            ?.replace('\u0000', ' ')
+            ?.trim()
+            ?.take(MAX_UI_METADATA_LENGTH)
+            .orEmpty()
+
+        fun parseBroadcastDurationMs(rawLength: Any?): Long {
+            val parsed = when (rawLength) {
+                is Long -> rawLength
+                is Int -> rawLength.toLong()
+                is Double -> if (rawLength.isFinite()) rawLength.toLong() else 0L
+                is Float -> if (rawLength.isFinite()) rawLength.toLong() else 0L
+                is Number -> rawLength.toLong()
+                is String -> rawLength.trim().toLongOrNull() ?: 0L
+                else -> 0L
+            }
+            return parsed.coerceIn(0L, MAX_BROADCAST_DURATION_MS)
+        }
+
+        fun parseBroadcastTimestampMs(rawTimeSent: Any?, nowMs: Long): Long? {
+            val parsed = when (rawTimeSent) {
+                is Long -> rawTimeSent
+                is Int -> rawTimeSent.toLong()
+                is Double -> if (rawTimeSent.isFinite()) rawTimeSent.toLong() else return null
+                is Float -> if (rawTimeSent.isFinite()) rawTimeSent.toLong() else return null
+                is Number -> rawTimeSent.toLong()
+                is String -> rawTimeSent.trim().toLongOrNull() ?: return null
+                else -> return null
+            }
+            if (parsed <= 0L) return null
+            val diff = if (nowMs >= parsed) nowMs - parsed else parsed - nowMs
+            return if (diff <= MAX_TIME_SENT_SKEW_MS) parsed else null
         }
     }
 }

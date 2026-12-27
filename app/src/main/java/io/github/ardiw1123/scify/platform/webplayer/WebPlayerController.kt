@@ -120,22 +120,30 @@ class WebPlayerController(
             perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
             hasUserGesture: Boolean,
         ) {
+            if (session !== geckoSession) return
             if (!url.isNullOrBlank()) {
                 val onPlayerOrigin = WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(url, BuildConfig.DEBUG)
-                synchronized(stateLock) {
-                    _uiState.value = if (onPlayerOrigin) {
-                        _uiState.value.copy(pageUrl = url)
+                val idleSignal = synchronized(stateLock) {
+                    if (onPlayerOrigin) {
+                        _uiState.value = _uiState.value.copy(pageUrl = url)
+                        null
                     } else {
-                        _uiState.value.copy(
+                        resetFallbackPlaybackLocked()
+                        _uiState.value = _uiState.value.copy(
                             pageUrl = url,
+                            isSecureConnection = false,
                             isLoggedIn = false,
+                            isPlaying = false,
+                            isAd = false,
                             controlsAvailable = false,
                             shuffleControlAvailable = false,
                             repeatControlAvailable = false,
                             isRemoteConnectPlayback = false,
                         )
+                        buildIdleResetSignalLocked(clock.nowEpochMs())
                     }
                 }
+                idleSignal?.let { protectionCoordinator.onPlaybackSignal(it) }
             }
         }
 
@@ -144,12 +152,20 @@ class WebPlayerController(
             uri: String?,
             error: WebRequestError,
         ): GeckoResult<String>? {
-            synchronized(stateLock) {
+            if (session !== geckoSession) return null
+            val idleSignal = synchronized(stateLock) {
+                resetFallbackPlaybackLocked()
                 _uiState.value = _uiState.value.copy(
+                    pageUrl = "",
+                    isSecureConnection = false,
+                    isPlaying = false,
+                    isAd = false,
                     pageLoading = false,
                     errorMessage = "Load failed (error ${error.code})",
                 )
+                buildIdleResetSignalLocked(clock.nowEpochMs())
             }
+            idleSignal?.let { protectionCoordinator.onPlaybackSignal(it) }
             return null
         }
     }
@@ -191,31 +207,53 @@ class WebPlayerController(
     }
 
     private val progressDelegate = object : GeckoSession.ProgressDelegate {
-        override fun onPageStart(session: GeckoSession, url: String) {
-            val onPlayerOrigin = WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(url, BuildConfig.DEBUG)
+        override fun onSecurityChange(
+            session: GeckoSession,
+            securityInfo: GeckoSession.ProgressDelegate.SecurityInformation,
+        ) {
+            if (session !== geckoSession) return
             synchronized(stateLock) {
-                _uiState.value = if (onPlayerOrigin) {
-                    _uiState.value.copy(
+                _uiState.value = _uiState.value.copy(
+                    isSecureConnection = securityInfo.isSecure,
+                )
+            }
+        }
+
+        override fun onPageStart(session: GeckoSession, url: String) {
+            if (session !== geckoSession) return
+            val onPlayerOrigin = WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(url, BuildConfig.DEBUG)
+            val idleSignal = synchronized(stateLock) {
+                if (onPlayerOrigin) {
+                    _uiState.value = _uiState.value.copy(
                         pageLoading = true,
                         pageUrl = url,
+                        isSecureConnection = false,
                         errorMessage = null,
                     )
+                    null
                 } else {
-                    _uiState.value.copy(
+                    resetFallbackPlaybackLocked()
+                    _uiState.value = _uiState.value.copy(
                         pageLoading = true,
                         pageUrl = url,
+                        isSecureConnection = false,
                         isLoggedIn = false,
+                        isPlaying = false,
+                        isAd = false,
                         controlsAvailable = false,
                         shuffleControlAvailable = false,
                         repeatControlAvailable = false,
                         isRemoteConnectPlayback = false,
                         errorMessage = null,
                     )
+                    buildIdleResetSignalLocked(clock.nowEpochMs())
                 }
             }
+            idleSignal?.let { protectionCoordinator.onPlaybackSignal(it) }
         }
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
+            if (session !== geckoSession) return
             synchronized(stateLock) {
                 _uiState.value = _uiState.value.copy(pageLoading = false)
             }
@@ -241,15 +279,21 @@ class WebPlayerController(
 
     private val mediaSessionDelegate = object : MediaSession.Delegate {
         override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
-            activeMediaSession = mediaSession
+            if (session !== geckoSession) return
+            synchronized(stateLock) {
+                if (!isOnActivePlayerOriginLocked()) return@synchronized
+                activeMediaSession = mediaSession
+            }
         }
 
         override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
-            if (activeMediaSession === mediaSession) {
-                activeMediaSession = null
-            }
+            if (session !== geckoSession) return
             val nowMs = clock.nowEpochMs()
             val fallbackSignal = synchronized(stateLock) {
+                if (activeMediaSession === mediaSession) {
+                    activeMediaSession = null
+                }
+                if (!isOnActivePlayerOriginLocked()) return@synchronized null
                 fallbackIsPlaying = false
                 if (!shouldUseFallbackLocked(nowMs)) {
                     null
@@ -266,12 +310,14 @@ class WebPlayerController(
             mediaSession: MediaSession,
             metadata: MediaSession.Metadata,
         ) {
-            activeMediaSession = mediaSession
+            if (session !== geckoSession) return
             val nowMs = clock.nowEpochMs()
             val fallbackSignal = synchronized(stateLock) {
-                fallbackTitle = metadata.title.orEmpty().trim()
-                fallbackArtist = metadata.artist.orEmpty().trim()
-                fallbackAlbum = metadata.album.orEmpty().trim()
+                if (!isOnActivePlayerOriginLocked()) return@synchronized null
+                activeMediaSession = mediaSession
+                fallbackTitle = WebPlayerBridgeParser.sanitizeMetadataField(metadata.title.orEmpty())
+                fallbackArtist = WebPlayerBridgeParser.sanitizeMetadataField(metadata.artist.orEmpty())
+                fallbackAlbum = WebPlayerBridgeParser.sanitizeMetadataField(metadata.album.orEmpty())
                 if (!shouldUseFallbackLocked(nowMs)) {
                     null
                 } else {
@@ -287,9 +333,11 @@ class WebPlayerController(
         }
 
         override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
-            activeMediaSession = mediaSession
+            if (session !== geckoSession) return
             val nowMs = clock.nowEpochMs()
             val fallbackSignal = synchronized(stateLock) {
+                if (!isOnActivePlayerOriginLocked()) return@synchronized null
+                activeMediaSession = mediaSession
                 fallbackIsPlaying = true
                 if (!shouldUseFallbackLocked(nowMs)) {
                     null
@@ -305,9 +353,11 @@ class WebPlayerController(
         }
 
         override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
-            activeMediaSession = mediaSession
+            if (session !== geckoSession) return
             val nowMs = clock.nowEpochMs()
             val fallbackSignal = synchronized(stateLock) {
+                if (!isOnActivePlayerOriginLocked()) return@synchronized null
+                activeMediaSession = mediaSession
                 fallbackIsPlaying = false
                 if (!shouldUseFallbackLocked(nowMs)) {
                     null
@@ -320,9 +370,11 @@ class WebPlayerController(
         }
 
         override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
-            activeMediaSession = mediaSession
+            if (session !== geckoSession) return
             val nowMs = clock.nowEpochMs()
             val fallbackSignal = synchronized(stateLock) {
+                if (!isOnActivePlayerOriginLocked()) return@synchronized null
+                activeMediaSession = mediaSession
                 fallbackIsPlaying = false
                 if (!shouldUseFallbackLocked(nowMs)) {
                     null
@@ -339,9 +391,11 @@ class WebPlayerController(
             mediaSession: MediaSession,
             state: MediaSession.PositionState,
         ) {
-            activeMediaSession = mediaSession
+            if (session !== geckoSession) return
             val nowMs = clock.nowEpochMs()
             synchronized(stateLock) {
+                if (!isOnActivePlayerOriginLocked()) return@synchronized
+                activeMediaSession = mediaSession
                 fallbackDurationMs = secondsToMs(state.duration)
                 fallbackPositionMs = secondsToMs(state.position)
                 if (shouldUseFallbackLocked(nowMs)) {
@@ -356,9 +410,14 @@ class WebPlayerController(
 
     private val webExtensionMessageDelegate = object : WebExtension.MessageDelegate {
         override fun onConnect(port: WebExtension.Port) {
-            synchronized(stateLock) {
+            val previousPort = synchronized(stateLock) {
+                val prev = bridgePort
                 bridgePort = port
                 _uiState.value = _uiState.value.copy(bridgeConnected = true)
+                prev
+            }
+            if (previousPort != null && previousPort !== port) {
+                runCatching { previousPort.disconnect() }
             }
             port.setDelegate(webExtensionPortDelegate)
         }
@@ -368,6 +427,13 @@ class WebPlayerController(
             message: Any,
             sender: WebExtension.MessageSender,
         ): GeckoResult<Any>? {
+            if (nativeApp != WEB_EXTENSION_NATIVE_APP) {
+                return null
+            }
+            val senderSession = sender.session
+            if (senderSession != null && senderSession !== geckoSession) {
+                return null
+            }
             handleRawBridgeMessage(message)
             return null
         }
@@ -375,22 +441,33 @@ class WebPlayerController(
 
     private val webExtensionPortDelegate = object : WebExtension.PortDelegate {
         override fun onPortMessage(message: Any, port: WebExtension.Port) {
+            val isCurrent = synchronized(stateLock) { bridgePort === port }
+            if (!isCurrent) {
+                return
+            }
             handleRawBridgeMessage(message)
         }
 
         override fun onDisconnect(port: WebExtension.Port) {
-            synchronized(stateLock) {
+            val idleSignal = synchronized(stateLock) {
                 if (bridgePort === port) {
                     bridgePort = null
+                    resetFallbackPlaybackLocked()
                     _uiState.value = _uiState.value.copy(
                         bridgeConnected = false,
+                        isPlaying = false,
+                        isAd = false,
                         controlsAvailable = false,
                         shuffleControlAvailable = false,
                         repeatControlAvailable = false,
                         isRemoteConnectPlayback = false,
                     )
+                    buildIdleResetSignalLocked(clock.nowEpochMs())
+                } else {
+                    null
                 }
             }
+            idleSignal?.let { protectionCoordinator.onPlaybackSignal(it) }
         }
     }
 
@@ -502,7 +579,7 @@ class WebPlayerController(
             val recoveryUrl = currentRecoveryUrl()
             val needsRecreate = synchronized(stateLock) { contentProcessDead }
             val session = if (needsRecreate) {
-                recreateSessionOnMainThread(recoveryUrl)
+                recreateSessionOnMainThread(recoveryUrl) ?: initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
             } else {
                 initOnMainThread(initialUrl = SPOTIFY_WEB_PLAYER_URL)
             }
@@ -751,23 +828,40 @@ class WebPlayerController(
 
     fun logoutAndClearSession() {
         stopSession()
+        val capturedGeneration = synchronized(stateLock) { sessionGeneration }
         runOnMainThread {
             val flags = StorageController.ClearFlags.COOKIES or
                 StorageController.ClearFlags.SITE_DATA or
-                StorageController.ClearFlags.AUTH_SESSIONS
-            runCatching {
-                geckoRuntime?.storageController?.clearData(flags)
-            }
+                StorageController.ClearFlags.AUTH_SESSIONS or
+                StorageController.ClearFlags.ALL_CACHES or
+                StorageController.ClearFlags.DOM_STORAGES or
+                StorageController.ClearFlags.SITE_SETTINGS
+            val storageController = geckoRuntime?.storageController
             synchronized(stateLock) {
-                _uiState.value = _uiState.value.copy(
-                    displayMode = WebPlayerDisplayMode.AuthGate,
-                    isLoggedIn = false,
-                    controlsAvailable = false,
-                    shuffleControlAvailable = false,
-                    repeatControlAvailable = false,
-                    isRemoteConnectPlayback = false,
-                    pageUrl = "",
-                    errorMessage = null,
+                if (sessionGeneration == capturedGeneration) {
+                    _uiState.value = _uiState.value.copy(
+                        displayMode = WebPlayerDisplayMode.AuthGate,
+                        isLoggedIn = false,
+                        controlsAvailable = false,
+                        shuffleControlAvailable = false,
+                        repeatControlAvailable = false,
+                        isRemoteConnectPlayback = false,
+                        pageUrl = "",
+                        isSecureConnection = false,
+                        errorMessage = null,
+                    )
+                }
+            }
+            if (storageController != null) {
+                storageController.clearData(flags).accept(
+                    { /* cleared */ },
+                    { error ->
+                        synchronized(stateLock) {
+                            _uiState.value = _uiState.value.copy(
+                                errorMessage = error?.message ?: "Failed to clear Spotify session data",
+                            )
+                        }
+                    },
                 )
             }
         }
@@ -799,14 +893,18 @@ class WebPlayerController(
 
     private fun handleContentProcessTerminated(session: GeckoSession) {
         val nowMs = clock.nowEpochMs()
-        val (shouldRecover, recoveryUrl) = synchronized(stateLock) {
+        val (shouldRecover, recoveryUrl, capturedGeneration, idleSignal) = synchronized(stateLock) {
             if (geckoSession !== session) {
                 return
             }
             contentProcessDead = true
             bridgePort = null
+            resetFallbackPlaybackLocked()
             _uiState.value = _uiState.value.copy(
                 bridgeConnected = false,
+                isPlaying = false,
+                isAd = false,
+                isSecureConnection = false,
                 controlsAvailable = false,
                 shuffleControlAvailable = false,
                 repeatControlAvailable = false,
@@ -819,17 +917,26 @@ class WebPlayerController(
             if (canAutoRecover) {
                 lastProcessRecoveryMs = nowMs
             }
-            canAutoRecover to currentRecoveryUrlLocked()
+            RecoveryPlan(
+                shouldRecover = canAutoRecover,
+                url = currentRecoveryUrlLocked(),
+                generation = sessionGeneration,
+                idleSignal = buildIdleResetSignalLocked(nowMs),
+            )
         }
+        idleSignal?.let { protectionCoordinator.onPlaybackSignal(it) }
         if (shouldRecover) {
             runOnMainThread {
-                recreateSessionOnMainThread(recoveryUrl)
+                recreateSessionOnMainThread(recoveryUrl, expectedGeneration = capturedGeneration)
             }
         }
     }
 
-    private fun recreateSessionOnMainThread(url: String): GeckoSession {
+    private fun recreateSessionOnMainThread(url: String, expectedGeneration: Long? = null): GeckoSession? {
         val existingPort = synchronized(stateLock) {
+            if (expectedGeneration != null && (!sessionActive || sessionGeneration != expectedGeneration)) {
+                return null
+            }
             contentProcessDead = false
             val port = bridgePort
             bridgePort = null
@@ -973,19 +1080,22 @@ class WebPlayerController(
             if (!sessionActive) {
                 return
             }
-            lastBridgeSnapshotMs = nowMs
-            val output = repeatStateMachine.onPlaybackSnapshot(snapshot)
             val currentState = _uiState.value
             val onPlayerOrigin = WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(
                 uri = currentState.pageUrl,
                 allowLoopbackDebug = BuildConfig.DEBUG,
             )
+            if (!onPlayerOrigin) {
+                return
+            }
+            lastBridgeSnapshotMs = nowMs
+            val output = repeatStateMachine.onPlaybackSnapshot(snapshot)
             val nextDisplayMode = resolveNextDisplayMode(
                 current = currentState.displayMode,
                 sessionActive = sessionActive,
                 isLoggedIn = snapshot.isLoggedIn,
                 controlsAvailable = snapshot.controlsAvailable,
-                onSpotifyPlayerOrigin = onPlayerOrigin,
+                onSpotifyPlayerOrigin = true,
             )
             _uiState.value = currentState.copy(
                 bridgeConnected = true,
@@ -1167,12 +1277,52 @@ class WebPlayerController(
         )
     }
 
+    private fun isOnActivePlayerOriginLocked(): Boolean {
+        return sessionActive && WebPlayerNavigationPolicy.isSpotifyPlayerOrigin(
+            uri = _uiState.value.pageUrl,
+            allowLoopbackDebug = BuildConfig.DEBUG,
+        )
+    }
+
+    private fun resetFallbackPlaybackLocked() {
+        fallbackTitle = ""
+        fallbackArtist = ""
+        fallbackAlbum = ""
+        fallbackDurationMs = 0L
+        fallbackPositionMs = 0L
+        fallbackIsPlaying = false
+    }
+
+    private fun buildIdleResetSignalLocked(nowMs: Long): PlaybackSignal? {
+        if (!sessionActive) return null
+        return PlaybackSignal(
+            packageName = PlaybackSignal.SPOTIFY_PACKAGE,
+            title = null,
+            artist = null,
+            album = null,
+            mediaId = null,
+            durationMs = 0L,
+            isPlaying = false,
+            timestampMs = nowMs,
+            source = SignalSource.WebPlayer,
+            playbackPositionMs = 0L,
+        )
+    }
+
     private fun secondsToMs(seconds: Double): Long {
         if (!seconds.isFinite() || seconds <= 0.0) {
             return 0L
         }
-        return (seconds * 1000.0).toLong()
+        val maxSeconds = WebPlayerBridgeParser.MAX_TRACK_DURATION_MS / 1000.0
+        return (seconds.coerceAtMost(maxSeconds) * 1000.0).toLong()
     }
+
+    private data class RecoveryPlan(
+        val shouldRecover: Boolean,
+        val url: String,
+        val generation: Long,
+        val idleSignal: PlaybackSignal?,
+    )
 
     private fun WebRepeatMode.toWireValue(): String = when (this) {
         WebRepeatMode.Off -> "off"

@@ -2,6 +2,7 @@
 -keep public class io.github.ardiw1123.scify.ScifyApplication { *; }
 -keep public class io.github.ardiw1123.scify.MainActivity { *; }
 -keep public class io.github.ardiw1123.scify.service.ScifyForegroundService { *; }
+-keep public class io.github.ardiw1123.scify.service.WebPlayerForegroundService { *; }
 -keep public class io.github.ardiw1123.scify.service.ScifyTileService { *; }
 
 # Keep kotlinx.serialization serializers and companion factories under R8 repackaging

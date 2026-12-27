@@ -14,9 +14,22 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        exclusiveContent {
+            forRepository {
+                maven { url = uri("https://maven.mozilla.org/maven2/") }
+            }
+            filter {
+                includeGroupByRegex("org\\.mozilla.*")
+            }
+        }
         mavenCentral()
-        maven { url = uri("https://maven.mozilla.org/maven2/") }
     }
 }
 

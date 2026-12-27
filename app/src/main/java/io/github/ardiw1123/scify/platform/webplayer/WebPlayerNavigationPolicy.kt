@@ -20,12 +20,13 @@ object WebPlayerNavigationPolicy {
 
     private const val LOOPBACK_HOST = "127.0.0.1"
     private const val SPOTIFY_PLAYER_HOST = "open.spotify.com"
+    private const val DEFAULT_HTTPS_PORT = 443
 
     fun isAllowedNavigation(uri: String, allowLoopbackDebug: Boolean = false): Boolean {
         val parsed = parseSafeUri(uri) ?: return false
         val scheme = parsed.scheme?.lowercase() ?: return false
         val host = parsed.host?.lowercase() ?: return false
-        if (!parsed.userInfo.isNullOrEmpty()) {
+        if (parsed.rawUserInfo != null) {
             return false
         }
 
@@ -33,7 +34,7 @@ object WebPlayerNavigationPolicy {
             return true
         }
 
-        if (scheme != "https") {
+        if (scheme != "https" || !isDefaultHttpsPort(parsed)) {
             return false
         }
 
@@ -43,16 +44,16 @@ object WebPlayerNavigationPolicy {
     }
 
     fun isAllowedDrmOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean =
-        isAllowedSpotifyOrigin(uri, allowLoopbackDebug)
+        isSpotifyPlayerOrigin(uri, allowLoopbackDebug)
 
     fun isAllowedAutoplayOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean =
-        isAllowedSpotifyOrigin(uri, allowLoopbackDebug)
+        isSpotifyPlayerOrigin(uri, allowLoopbackDebug)
 
     fun isSpotifyPlayerOrigin(uri: String, allowLoopbackDebug: Boolean = false): Boolean {
         val parsed = parseSafeUri(uri) ?: return false
         val scheme = parsed.scheme?.lowercase() ?: return false
         val host = parsed.host?.lowercase() ?: return false
-        if (!parsed.userInfo.isNullOrEmpty()) {
+        if (parsed.rawUserInfo != null) {
             return false
         }
 
@@ -60,14 +61,17 @@ object WebPlayerNavigationPolicy {
             return true
         }
 
-        return scheme == "https" && host == SPOTIFY_PLAYER_HOST
+        return scheme == "https" && host == SPOTIFY_PLAYER_HOST && isDefaultHttpsPort(parsed)
     }
 
     fun formatDisplayAddress(rawUri: String): DisplayAddress {
         val parsed = parseSafeUri(rawUri) ?: return DisplayAddress(label = "", isHttps = false)
         val scheme = parsed.scheme?.lowercase() ?: return DisplayAddress(label = "", isHttps = false)
         val host = parsed.host?.lowercase() ?: return DisplayAddress(label = "", isHttps = false)
-        if (scheme.isEmpty() || host.isEmpty() || !parsed.userInfo.isNullOrEmpty()) {
+        if (scheme.isEmpty() || host.isEmpty() || parsed.rawUserInfo != null) {
+            return DisplayAddress(label = "", isHttps = false)
+        }
+        if (scheme == "https" && !isDefaultHttpsPort(parsed)) {
             return DisplayAddress(label = "", isHttps = false)
         }
         return DisplayAddress(
@@ -76,20 +80,8 @@ object WebPlayerNavigationPolicy {
         )
     }
 
-    private fun isAllowedSpotifyOrigin(uri: String, allowLoopbackDebug: Boolean): Boolean {
-        val parsed = parseSafeUri(uri) ?: return false
-        val scheme = parsed.scheme?.lowercase() ?: return false
-        val host = parsed.host?.lowercase() ?: return false
-        if (!parsed.userInfo.isNullOrEmpty()) {
-            return false
-        }
-
-        if (allowLoopbackDebug && scheme == "http" && host == LOOPBACK_HOST) {
-            return true
-        }
-
-        return scheme == "https" && isSpotifyDomain(host)
-    }
+    private fun isDefaultHttpsPort(uri: URI): Boolean =
+        uri.port == -1 || uri.port == DEFAULT_HTTPS_PORT
 
     private fun parseSafeUri(rawUri: String): URI? {
         val trimmed = rawUri.trim()

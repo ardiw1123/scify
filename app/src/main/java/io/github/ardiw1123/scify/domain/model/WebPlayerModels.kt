@@ -84,6 +84,7 @@ data class WebPlayerUiState(
     val displayMode: WebPlayerDisplayMode = WebPlayerDisplayMode.AuthGate,
     val isLoggedIn: Boolean = false,
     val pageUrl: String = "",
+    val isSecureConnection: Boolean = false,
     val pageLoading: Boolean = false,
     val canGoBack: Boolean = false,
     val bridgeConnected: Boolean = false,

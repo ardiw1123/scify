@@ -22,6 +22,9 @@ class WebPlayerNavigationPolicyTest {
         assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("https://evil.example.com/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("https://spotify.com.evil.example.com/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("https://open.spotify.com@evil.example.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("https://@open.spotify.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("https://open.spotify.com:8443/"))
+        assertTrue(WebPlayerNavigationPolicy.isAllowedNavigation("https://open.spotify.com:443/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("javascript:alert(1)"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("http://open.spotify.com/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedNavigation("file:///android_asset/index.html"))
@@ -49,13 +52,15 @@ class WebPlayerNavigationPolicyTest {
     }
 
     @Test
-    fun autoplayOriginAllowsOnlyHttpsSpotifyOrDebugLoopback() {
+    fun autoplayOriginAllowsOnlyHttpsOpenSpotifyOrDebugLoopback() {
         assertTrue(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://open.spotify.com/"))
-        assertTrue(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://accounts.spotify.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://accounts.spotify.com/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("http://open.spotify.com/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://accounts.google.com/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://evil.example.com/"))
         assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://open.spotify.com@evil.example.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://@open.spotify.com/"))
+        assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin("https://open.spotify.com:8443/"))
 
         val loopbackOrigin = "http://127.0.0.1:43210/"
         assertFalse(WebPlayerNavigationPolicy.isAllowedAutoplayOrigin(loopbackOrigin, allowLoopbackDebug = false))
@@ -104,5 +109,13 @@ class WebPlayerNavigationPolicyTest {
         val malformedAddr = WebPlayerNavigationPolicy.formatDisplayAddress("not a valid uri")
         assertFalse(malformedAddr.isHttps)
         assertEquals("", malformedAddr.label)
+
+        val emptyUserInfoAddr = WebPlayerNavigationPolicy.formatDisplayAddress("https://@open.spotify.com/")
+        assertFalse(emptyUserInfoAddr.isHttps)
+        assertEquals("", emptyUserInfoAddr.label)
+
+        val nonDefaultPortAddr = WebPlayerNavigationPolicy.formatDisplayAddress("https://open.spotify.com:8443/")
+        assertFalse(nonDefaultPortAddr.isHttps)
+        assertEquals("", nonDefaultPortAddr.label)
     }
 }

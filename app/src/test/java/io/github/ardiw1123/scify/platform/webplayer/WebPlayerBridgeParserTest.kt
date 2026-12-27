@@ -217,4 +217,27 @@ class WebPlayerBridgeParserTest {
         assertTrue(parsed.repeatControlAvailable)
         assertTrue(parsed.isRemoteConnectPlayback)
     }
+
+    @Test
+    fun sanitizesOversizedMetadataAndClampsDurations() {
+        val longTitle = "A".repeat(400)
+        val raw = """
+            {
+              "type": "snapshot",
+              "title": "$longTitle\nInjected",
+              "artist": "Artist\r\u0000Name",
+              "album": "Album\nLine",
+              "durationMs": 999999999999,
+              "positionMs": -50
+            }
+        """.trimIndent()
+        val parsed = WebPlayerBridgeParser.parseSnapshotJson(raw)
+        assertNotNull(parsed)
+        assertEquals(WebPlayerBridgeParser.MAX_METADATA_LENGTH, parsed!!.title.length)
+        assertFalse(parsed.artist.contains('\r'))
+        assertFalse(parsed.artist.contains('\u0000'))
+        assertFalse(parsed.album.contains('\n'))
+        assertEquals(WebPlayerBridgeParser.MAX_TRACK_DURATION_MS, parsed.durationMs)
+        assertEquals(0L, parsed.positionMs)
+    }
 }

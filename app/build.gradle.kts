@@ -54,11 +54,40 @@ android {
         ?: System.getenv("SCIFY_KEY_PASSWORD")
         ?: ""
     val releaseKeystoreFile = if (releaseStorePath.isNotBlank()) rootProject.file(releaseStorePath) else null
+    val hasAnySigningInput = keystorePropertiesFile.exists() ||
+        releaseStorePath.isNotBlank() ||
+        releaseStorePassword.isNotBlank() ||
+        releaseKeyAlias.isNotBlank() ||
+        releaseKeyPassword.isNotBlank()
     val hasReleaseSigning = releaseKeystoreFile != null &&
         releaseKeystoreFile.exists() &&
         releaseStorePassword.isNotBlank() &&
         releaseKeyAlias.isNotBlank() &&
         releaseKeyPassword.isNotBlank()
+    val allowUnsignedRelease = providers.gradleProperty("scifyAllowUnsignedRelease")
+        .map(String::toBoolean)
+        .getOrElse(false)
+    val verifyOfficialCert = providers.gradleProperty("scifyVerifyOfficialCert")
+        .map(String::toBoolean)
+        .getOrElse(true)
+
+    if (hasAnySigningInput && !hasReleaseSigning) {
+        throw GradleException(
+            "Incomplete release signing configuration: provide storeFile (existing), storePassword, keyAlias, and keyPassword.",
+        )
+    }
+
+    gradle.taskGraph.whenReady {
+        val buildsRelease = allTasks.any { task ->
+            task.project == project &&
+                (task.name == "assembleRelease" || task.name == "bundleRelease" || task.name == "packageRelease")
+        }
+        if (buildsRelease && !hasReleaseSigning && !allowUnsignedRelease) {
+            throw GradleException(
+                "Release build requires signing credentials. Provide keystore.properties or pass -PscifyAllowUnsignedRelease=true for CI audit builds.",
+            )
+        }
+    }
 
     signingConfigs {
         if (hasReleaseSigning) {
@@ -67,6 +96,8 @@ android {
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -82,12 +113,22 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "VERIFY_OFFICIAL_CERT", "false")
+            buildConfigField("String", "OFFICIAL_CERT_SHA256", "\"\"")
+        }
         release {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            buildConfigField("boolean", "VERIFY_OFFICIAL_CERT", verifyOfficialCert.toString())
+            buildConfigField(
+                "String",
+                "OFFICIAL_CERT_SHA256",
+                "\"d9d29dc5f02fac9efeb82eb8eb735fd424e86c23ea78b490aed0a3add7f6bfe8\"",
+            )
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

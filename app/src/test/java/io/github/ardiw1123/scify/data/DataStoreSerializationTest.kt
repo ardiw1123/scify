@@ -148,6 +148,12 @@ class DataStoreSerializationTest {
         ActivitySerializer.readFrom(ByteArrayInputStream(truncated))
     }
 
+    @Test(expected = CorruptionException::class)
+    fun activitySerializer_throwsCorruptionExceptionOnOversizedFile() = runTest {
+        val oversized = ByteArray(MAX_ACTIVITY_FILE_BYTES + 16) { 'a'.code.toByte() }
+        ActivitySerializer.readFrom(ByteArrayInputStream(oversized))
+    }
+
     private fun <T> createDiskDataStore(
         file: File,
         serializer: Serializer<T>,

@@ -24,80 +24,86 @@ class SpotifyBroadcastReceiver : BroadcastReceiver() {
         val currentState = coordinator.uiState.value
         if (currentState.protectionState != ProtectionState.Active) return
 
-        val extras = intent.extras ?: return
-        val durationMs = if (extras.containsKey(EXTRA_LENGTH)) {
-            @Suppress("DEPRECATION")
-            val rawLength = extras.get(EXTRA_LENGTH)
-            ProtectionCoordinator.parseBroadcastDurationMs(rawLength)
-        } else if (action == ACTION_PLAYBACK_STATE_CHANGED) {
-            currentState.currentDurationMs
-        } else {
-            0L
-        }
+        val nowMs = container.clock.nowEpochMs()
+        val signal = try {
+            val extras = intent.extras ?: return
+            val durationMs = if (extras.containsKey(EXTRA_LENGTH)) {
+                @Suppress("DEPRECATION")
+                val rawLength = extras.get(EXTRA_LENGTH)
+                ProtectionCoordinator.parseBroadcastDurationMs(rawLength)
+            } else if (action == ACTION_PLAYBACK_STATE_CHANGED) {
+                currentState.currentDurationMs.coerceIn(0L, ProtectionCoordinator.MAX_BROADCAST_DURATION_MS)
+            } else {
+                0L
+            }
 
-        val playbackPositionMs = if (extras.containsKey(EXTRA_PLAYBACK_POSITION)) {
-            @Suppress("DEPRECATION")
-            ProtectionCoordinator.parseBroadcastDurationMs(extras.get(EXTRA_PLAYBACK_POSITION))
-        } else if (action == ACTION_METADATA_CHANGED) {
-            0L
-        } else {
-            null
-        }
-
-        val timeSentMs = if (extras.containsKey(EXTRA_TIME_SENT)) {
-            @Suppress("DEPRECATION")
-            ProtectionCoordinator.parseBroadcastDurationMs(extras.get(EXTRA_TIME_SENT))
-                .takeIf { it > 0L }
-        } else {
-            null
-        }
-
-        val title = extras.getString(EXTRA_TRACK)
-            ?: extras.getString(EXTRA_TITLE)
-            ?: if (action == ACTION_PLAYBACK_STATE_CHANGED) {
-                currentState.currentTitle.takeIf { it.isNotEmpty() }
+            val playbackPositionMs = if (extras.containsKey(EXTRA_PLAYBACK_POSITION)) {
+                @Suppress("DEPRECATION")
+                ProtectionCoordinator.parseBroadcastDurationMs(extras.get(EXTRA_PLAYBACK_POSITION))
+            } else if (action == ACTION_METADATA_CHANGED) {
+                0L
             } else {
                 null
             }
-        val artist = extras.getString(EXTRA_ARTIST)
-            ?: if (action == ACTION_PLAYBACK_STATE_CHANGED) {
-                currentState.currentArtist.takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
-        val album = extras.getString(EXTRA_ALBUM)
-            ?: if (action == ACTION_PLAYBACK_STATE_CHANGED) {
-                currentState.currentAlbum.takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
-        val mediaId = extras.getString(EXTRA_ID)
 
-        val isPlaying = if (extras.containsKey(EXTRA_PLAYING)) {
-            extras.getBoolean(EXTRA_PLAYING)
-        } else {
-            action == ACTION_METADATA_CHANGED || currentState.isSpotifyPlaying
+            val timeSentMs = if (extras.containsKey(EXTRA_TIME_SENT)) {
+                @Suppress("DEPRECATION")
+                ProtectionCoordinator.parseBroadcastTimestampMs(extras.get(EXTRA_TIME_SENT), nowMs)
+            } else {
+                null
+            }
+
+            val rawTitle = extras.getString(EXTRA_TRACK)
+                ?: extras.getString(EXTRA_TITLE)
+                ?: if (action == ACTION_PLAYBACK_STATE_CHANGED) {
+                    currentState.currentTitle.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+            val rawArtist = extras.getString(EXTRA_ARTIST)
+                ?: if (action == ACTION_PLAYBACK_STATE_CHANGED) {
+                    currentState.currentArtist.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+            val rawAlbum = extras.getString(EXTRA_ALBUM)
+                ?: if (action == ACTION_PLAYBACK_STATE_CHANGED) {
+                    currentState.currentAlbum.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
+            val rawMediaId = extras.getString(EXTRA_ID)
+
+            val isPlaying = if (extras.containsKey(EXTRA_PLAYING)) {
+                extras.getBoolean(EXTRA_PLAYING)
+            } else {
+                action == ACTION_METADATA_CHANGED || currentState.isSpotifyPlaying
+            }
+
+            PlaybackSignal(
+                packageName = PlaybackSignal.SPOTIFY_PACKAGE,
+                title = sanitizeBroadcastField(rawTitle),
+                artist = sanitizeBroadcastField(rawArtist),
+                album = sanitizeBroadcastField(rawAlbum),
+                mediaId = sanitizeBroadcastField(rawMediaId),
+                durationMs = durationMs,
+                isPlaying = isPlaying,
+                timestampMs = nowMs,
+                source = SignalSource.BroadcastFallback,
+                playbackPositionMs = playbackPositionMs,
+                timeSentMs = timeSentMs,
+            )
+        } catch (_: RuntimeException) {
+            return
         }
 
-        val signal = PlaybackSignal(
-            packageName = PlaybackSignal.SPOTIFY_PACKAGE,
-            title = title,
-            artist = artist,
-            album = album,
-            mediaId = mediaId,
-            durationMs = durationMs,
-            isPlaying = isPlaying,
-            timestampMs = container.clock.nowEpochMs(),
-            source = SignalSource.BroadcastFallback,
-            playbackPositionMs = playbackPositionMs,
-            timeSentMs = timeSentMs,
-        )
         coordinator.onPlaybackSignal(signal)
     }
 
     companion object {
         const val ACTION_METADATA_CHANGED = "com.spotify.music.metadatachanged"
         const val ACTION_PLAYBACK_STATE_CHANGED = "com.spotify.music.playbackstatechanged"
+        const val MAX_METADATA_FIELD_LENGTH = 256
 
         private const val EXTRA_ID = "id"
         private const val EXTRA_TRACK = "track"
@@ -108,6 +114,17 @@ class SpotifyBroadcastReceiver : BroadcastReceiver() {
         private const val EXTRA_PLAYING = "playing"
         private const val EXTRA_PLAYBACK_POSITION = "playbackPosition"
         private const val EXTRA_TIME_SENT = "timeSent"
+
+        fun sanitizeBroadcastField(raw: String?, maxLen: Int = MAX_METADATA_FIELD_LENGTH): String? {
+            if (raw == null) return null
+            val cleaned = raw
+                .replace('\r', ' ')
+                .replace('\n', ' ')
+                .replace('\u0000', ' ')
+                .trim()
+                .take(maxLen)
+            return cleaned
+        }
 
         fun hasStickySpotifyBroadcast(context: Context): Boolean = runCatching {
             ContextCompat.registerReceiver(

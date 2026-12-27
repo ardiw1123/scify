@@ -11,6 +11,8 @@ import kotlinx.serialization.json.put
 object WebPlayerBridgeParser {
 
     private const val SNAPSHOT_TYPE = "snapshot"
+    const val MAX_METADATA_LENGTH = 256
+    const val MAX_TRACK_DURATION_MS = 86_400_000L
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -35,6 +37,16 @@ object WebPlayerBridgeParser {
         val isRemoteConnectPlayback: Boolean = false,
     )
 
+    fun sanitizeMetadataField(raw: String, maxLen: Int = MAX_METADATA_LENGTH): String {
+        if (raw.isEmpty()) return ""
+        return raw
+            .replace('\r', ' ')
+            .replace('\n', ' ')
+            .replace('\u0000', ' ')
+            .trim()
+            .take(maxLen)
+    }
+
     fun parseSnapshotJson(rawJson: String): WebPlaybackSnapshot? {
         if (rawJson.isBlank()) {
             return null
@@ -53,11 +65,11 @@ object WebPlayerBridgeParser {
         }
 
         return WebPlaybackSnapshot(
-            title = dto.title,
-            artist = dto.artist,
-            album = dto.album,
-            durationMs = dto.durationMs.coerceAtLeast(0L),
-            positionMs = dto.positionMs.coerceAtLeast(0L),
+            title = sanitizeMetadataField(dto.title),
+            artist = sanitizeMetadataField(dto.artist),
+            album = sanitizeMetadataField(dto.album),
+            durationMs = dto.durationMs.coerceIn(0L, MAX_TRACK_DURATION_MS),
+            positionMs = dto.positionMs.coerceIn(0L, MAX_TRACK_DURATION_MS),
             isPlaying = dto.isPlaying,
             isAd = dto.isAd,
             shuffleEnabled = dto.shuffleEnabled,

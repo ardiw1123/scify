@@ -192,6 +192,7 @@
     <string name="settings_update_download_btn">Download Update</string>
     <string name="settings_update_later_btn">Later</string>
     <string name="settings_update_error_format">Could not check for updates: %1$s</string>
+    <string name="settings_unofficial_build_warning">This build is signed with a different key than the official Scify release. Only install builds from sources you trust.</string>
     <string name="home_web_automute_active_note">Scify Player Auto-Mute is currently ON. Ads playing in the Player tab will still be muted while Home Protection is Stopped.</string>
 
     <!-- Web Player Screen & Foreground Service -->

@@ -192,6 +192,7 @@
     <string name="settings_update_download_btn">Unduh Pembaruan</string>
     <string name="settings_update_later_btn">Nanti</string>
     <string name="settings_update_error_format">Gagal memeriksa pembaruan: %1$s</string>
+    <string name="settings_unofficial_build_warning">Build ini ditandatangani dengan kunci berbeda dari rilis resmi Scify. Hanya pasang build dari sumber yang kamu percaya.</string>
     <string name="home_web_automute_active_note">Auto-Bisu Scify Player sedang ON. Iklan yang diputar di tab Player tetap dibisukan walau Proteksi Home dalam status Berhenti.</string>
 
     <!-- Web Player Screen & Foreground Service -->

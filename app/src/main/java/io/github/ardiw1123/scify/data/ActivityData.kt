@@ -8,16 +8,40 @@ import io.github.ardiw1123.scify.domain.model.DiagnosticAction
 import io.github.ardiw1123.scify.domain.model.DiagnosticEntry
 import io.github.ardiw1123.scify.domain.model.PlaybackClassification
 import io.github.ardiw1123.scify.domain.model.SignalSource
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 const val MAX_DIAGNOSTIC_ENTRIES = 50
 const val ROLLING_BUCKET_DAYS = 7
+const val MAX_DIAGNOSTIC_FIELD_LENGTH = 256
+const val MAX_MUTE_DURATION_MS = 86_400_000L
+const val MAX_ACTIVITY_FILE_BYTES = 512 * 1024
+
+internal fun sanitizeActivityText(raw: String, maxLen: Int = MAX_DIAGNOSTIC_FIELD_LENGTH): String =
+    raw
+        .replace('\r', ' ')
+        .replace('\n', ' ')
+        .replace('\u0000', ' ')
+        .trim()
+        .take(maxLen)
+
+internal fun saturatingAddLong(a: Long, b: Long): Long {
+    if (a < 0L) return b.coerceAtLeast(0L)
+    if (b <= 0L) return a
+    return if (Long.MAX_VALUE - a < b) Long.MAX_VALUE else a + b
+}
+
+internal fun saturatingAddInt(a: Int, b: Int): Int {
+    if (a < 0) return b.coerceAtLeast(0)
+    if (b <= 0) return a
+    return if (Int.MAX_VALUE - a < b) Int.MAX_VALUE else a + b
+}
 
 @Serializable
 data class DiagnosticEntryDto(
@@ -34,9 +58,9 @@ data class DiagnosticEntryDto(
     fun toDomain(): DiagnosticEntry = DiagnosticEntry(
         id = id,
         timestampMs = timestampMs,
-        title = title,
-        artist = artist,
-        durationMs = durationMs,
+        title = sanitizeActivityText(title),
+        artist = sanitizeActivityText(artist),
+        durationMs = durationMs.coerceIn(0L, MAX_MUTE_DURATION_MS),
         classification = runCatching { enumValueOf<PlaybackClassification>(classification) }
             .getOrDefault(PlaybackClassification.Idle),
         reason = runCatching { enumValueOf<AdMatchReason>(reason) }
@@ -51,9 +75,9 @@ data class DiagnosticEntryDto(
         fun fromDomain(entry: DiagnosticEntry): DiagnosticEntryDto = DiagnosticEntryDto(
             id = entry.id,
             timestampMs = entry.timestampMs,
-            title = entry.title,
-            artist = entry.artist,
-            durationMs = entry.durationMs,
+            title = sanitizeActivityText(entry.title),
+            artist = sanitizeActivityText(entry.artist),
+            durationMs = entry.durationMs.coerceIn(0L, MAX_MUTE_DURATION_MS),
             classification = entry.classification.name,
             reason = entry.reason.name,
             action = entry.action.name,
@@ -93,7 +117,7 @@ fun PersistedActivityData.withRecordedAdMute(
     epochDay: Long,
     estimatedDurationMs: Long,
 ): PersistedActivityData {
-    val safeDurationMs = estimatedDurationMs.coerceAtLeast(0L)
+    val safeDurationMs = estimatedDurationMs.coerceIn(0L, MAX_MUTE_DURATION_MS)
     val cutoffEpochDay = epochDay - (ROLLING_BUCKET_DAYS - 1L)
 
     var updatedExisting = false
@@ -103,8 +127,8 @@ fun PersistedActivityData.withRecordedAdMute(
             if (bucket.epochDay == epochDay) {
                 updatedExisting = true
                 bucket.copy(
-                    mutedSegments = bucket.mutedSegments + 1,
-                    estimatedMutedMs = bucket.estimatedMutedMs + safeDurationMs,
+                    mutedSegments = saturatingAddInt(bucket.mutedSegments, 1),
+                    estimatedMutedMs = saturatingAddLong(bucket.estimatedMutedMs, safeDurationMs),
                 )
             } else {
                 bucket
@@ -124,8 +148,8 @@ fun PersistedActivityData.withRecordedAdMute(
         .sortedBy { it.epochDay }
 
     return copy(
-        allTimeMutedSegments = allTimeMutedSegments + 1,
-        allTimeEstimatedMutedMs = allTimeEstimatedMutedMs + safeDurationMs,
+        allTimeMutedSegments = saturatingAddInt(allTimeMutedSegments, 1),
+        allTimeEstimatedMutedMs = saturatingAddLong(allTimeEstimatedMutedMs, safeDurationMs),
         dailyBuckets = nextBuckets,
     )
 }
@@ -157,7 +181,19 @@ object ActivitySerializer : Serializer<PersistedActivityData> {
     override val defaultValue: PersistedActivityData = PersistedActivityData()
 
     override suspend fun readFrom(input: InputStream): PersistedActivityData {
-        val raw = input.readBytes().decodeToString()
+        val buffer = ByteArray(8192)
+        val output = ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > MAX_ACTIVITY_FILE_BYTES) {
+                throw CorruptionException("Activity file exceeds maximum allowed size.")
+            }
+            output.write(buffer, 0, read)
+        }
+        val raw = output.toByteArray().decodeToString()
         return try {
             json.decodeFromString(PersistedActivityData.serializer(), raw)
         } catch (exception: SerializationException) {
