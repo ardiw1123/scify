@@ -41,7 +41,7 @@ Static landing page assets and the Cloudflare Worker live under `web/` (`web/pub
 
 ## Build and test
 
-Debug and instrumentation builds include `SimulatedSpotify` and loopback mock fixtures under `app/src/debug` and `app/src/androidTest`. Release builds (`versionCode = 5`, `versionName = "1.2.0"`) omit those fixtures and use ABI splits (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with `useLegacyPackaging = true`.
+Debug and instrumentation builds include `SimulatedSpotify` and loopback mock fixtures under `app/src/debug` and `app/src/androidTest`. Release builds (`versionCode = 6`, `versionName = "1.2.1"`) omit those fixtures and use ABI splits (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with `useLegacyPackaging = true`.
 
 ```powershell
 .\gradlew.bat testDebugUnitTest --console=plain

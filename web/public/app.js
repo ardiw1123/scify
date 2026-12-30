@@ -1,5 +1,5 @@
 (() => {
-  const DEFAULT_VERSION = "1.2.0";
+  const DEFAULT_VERSION = "1.2.1";
   const MIN_REPEAT = 2;
   const MAX_REPEAT = 99;
   const DEFAULT_REPEAT = 3;
@@ -60,7 +60,7 @@
     const sizeText =
       formatMegabytes(arm64Asset?.sizeBytes) ||
       formatMegabytes(data.sizeBytes) ||
-      "102.3 MB";
+      "92.1 MB";
     const fileName =
       (typeof arm64Asset?.fileName === "string" && arm64Asset.fileName.trim()) ||
       (typeof data.fileName === "string" && data.fileName.trim()) ||

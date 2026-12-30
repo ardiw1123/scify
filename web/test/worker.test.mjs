@@ -168,11 +168,11 @@ test("sanitizeApkFileName rejects header injection and non-canonical filenames",
   );
   assert.equal(
     sanitizeApkFileName('evil.apk"\r\nX-Injected: 1', "arm64-v8a"),
-    "scify-v1.2.0-arm64-v8a.apk"
+    "scify-v1.2.1-arm64-v8a.apk"
   );
   assert.equal(
     sanitizeApkFileName("scify-v1.3.0-x86_64.apk", "arm64-v8a"),
-    "scify-v1.2.0-arm64-v8a.apk"
+    "scify-v1.2.1-arm64-v8a.apk"
   );
 });
 
@@ -203,9 +203,9 @@ test("resolveDownloadTarget falls back safely when cached KV data is tampered or
   const resolved = resolveDownloadTarget(tampered, "arm64-v8a");
   assert.equal(
     resolved.downloadUrl,
-    "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.0-arm64-v8a.apk"
+    "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.1-arm64-v8a.apk"
   );
-  assert.equal(resolved.fileName, "scify-v1.2.0-arm64-v8a.apk");
+  assert.equal(resolved.fileName, "scify-v1.2.1-arm64-v8a.apk");
 });
 
 test("fetchWithValidatedRedirects blocks disallowed redirect targets", async () => {

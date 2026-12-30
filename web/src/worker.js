@@ -11,7 +11,7 @@ const ALLOWED_REDIRECT_HOSTS = new Set([
 ]);
 const SUPPORTED_ABIS = ["arm64-v8a", "armeabi-v7a", "x86_64"];
 const DEFAULT_ABI = "arm64-v8a";
-const DEFAULT_VERSION = "1.2.0";
+const DEFAULT_VERSION = "1.2.1";
 const STRICT_VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const CANONICAL_APK_RE =
   /^scify-v(\d{1,4}\.\d{1,4}\.\d{1,4})-(arm64-v8a|armeabi-v7a|x86_64)\.apk$/;
@@ -22,22 +22,22 @@ const DOWNLOAD_TIMEOUT_MS = 15_000;
 
 const FALLBACK_ASSETS = {
   "arm64-v8a": {
-    fileName: "scify-v1.2.0-arm64-v8a.apk",
-    sizeBytes: 107282976,
+    fileName: "scify-v1.2.1-arm64-v8a.apk",
+    sizeBytes: 96626177,
     downloadUrl:
-      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.0-arm64-v8a.apk",
+      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.1-arm64-v8a.apk",
   },
   "armeabi-v7a": {
-    fileName: "scify-v1.2.0-armeabi-v7a.apk",
-    sizeBytes: 104342902,
+    fileName: "scify-v1.2.1-armeabi-v7a.apk",
+    sizeBytes: 93686107,
     downloadUrl:
-      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.0-armeabi-v7a.apk",
+      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.1-armeabi-v7a.apk",
   },
   x86_64: {
-    fileName: "scify-v1.2.0-x86_64.apk",
-    sizeBytes: 112382765,
+    fileName: "scify-v1.2.1-x86_64.apk",
+    sizeBytes: 101725966,
     downloadUrl:
-      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.0-x86_64.apk",
+      "https://github.com/ardiw1123/scify/releases/latest/download/scify-v1.2.1-x86_64.apk",
   },
 };
 
